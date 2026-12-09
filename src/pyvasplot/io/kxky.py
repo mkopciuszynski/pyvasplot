@@ -4,7 +4,7 @@ from pathlib import Path
 
 from pymatgen.core import IStructure
 from pymatgen.io.vasp.outputs import Kpoints, Outcar, Procar
-from tqdm import tqdm
+from tqdm.auto import tqdm
 
 from pyvasplot.data import KXKYData, KXKYSlice, VASPData
 
