@@ -165,7 +165,7 @@ class PyVASP:
 
     @property
     def efermi(self):
-        return self.outcar.efermi
+        return self.outcar.efermi if self.outcar is not None else None
 
     @property
     def nbands(self) -> int:

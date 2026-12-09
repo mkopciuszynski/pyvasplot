@@ -1,4 +1,5 @@
 import re
+import warnings
 from pathlib import Path
 
 from pymatgen.core import IStructure
@@ -20,30 +21,37 @@ def load_kxky(path: Path, show_progress: bool = False) -> VASPData:
             f"No indexed PROCAR files found in KXKY directory: {path}"
         )
 
+    if not kpoints_files:
+        raise FileNotFoundError(
+            f"No indexed KPOINTS files found in KXKY directory: {path}"
+        )
+
     if not (len(procar_files) == len(outcar_files) == len(kpoints_files)):
-        raise ValueError(
+        warnings.warn(
             "KXKY file count mismatch: "
             f"{len(procar_files)} PROCAR files, "
             f"{len(outcar_files)} OUTCAR files, "
-            f"{len(kpoints_files)} KPOINTS files."
+            f"{len(kpoints_files)} KPOINTS files.",
+            stacklevel=2,
         )
 
     slices = []
 
-    for ky, (procar_file, outcar_file, kpoints_file) in enumerate(
+    for ky, (procar_file, kpoints_file) in enumerate(
         tqdm(
-            zip(procar_files, outcar_files, kpoints_files),
-            total=len(procar_files),
+            zip(procar_files, kpoints_files),
+            total=min(len(procar_files), len(kpoints_files)),
             desc="Loading KXKY",
             unit="ky",
             disable=not show_progress,
         )
     ):
+        outcar_file = outcar_files[ky] if ky < len(outcar_files) else None
         slices.append(
             KXKYSlice(
                 ky=ky,
                 procar=Procar(procar_file),
-                outcar=Outcar(outcar_file),
+                outcar=Outcar(outcar_file) if outcar_file is not None else None,
                 kpoints=Kpoints.from_file(kpoints_file),
             )
         )

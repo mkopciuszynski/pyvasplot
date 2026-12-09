@@ -1,8 +1,10 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from pyvasplot.io.kxky import _sort_indexed_files
+from pyvasplot.io.kxky import _sort_indexed_files, load_kxky
+from pyvasplot.pyvasp import PyVASP
 
 
 class TestSortIndexedFiles(unittest.TestCase):
@@ -37,3 +39,32 @@ class TestSortIndexedFiles(unittest.TestCase):
 
             with self.assertRaisesRegex(ValueError, "PROCAR.backup"):
                 _sort_indexed_files(path, "PROCAR*")
+
+
+class TestLoadKxky(unittest.TestCase):
+    def test_warns_and_loads_when_outcars_are_missing(self):
+        procar_files = [Path("PROCAR.1"), Path("PROCAR.2")]
+        outcar_files = []
+        kpoints_files = [Path("KPOINTS.1"), Path("KPOINTS.2")]
+
+        with (
+            patch(
+                "pyvasplot.io.kxky._sort_indexed_files",
+                side_effect=[procar_files, outcar_files, kpoints_files],
+            ),
+            patch("pyvasplot.io.kxky.Procar"),
+            patch("pyvasplot.io.kxky.Outcar"),
+            patch("pyvasplot.io.kxky.Kpoints.from_file"),
+            patch("pyvasplot.io.kxky.IStructure.from_file"),
+            self.assertWarnsRegex(UserWarning, "KXKY file count mismatch"),
+        ):
+            data = load_kxky(Path("."))
+
+        self.assertEqual(len(data.kxky.slices), 2)
+        self.assertIsNone(data.outcar)
+        self.assertTrue(all(slice_data.outcar is None for slice_data in data.kxky.slices))
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            dft = PyVASP(".", calculation_type="KXKY", local_dir=temp_dir)
+            dft._data = data
+            self.assertIsNone(dft.efermi)

@@ -9,7 +9,7 @@ from pymatgen.io.vasp.outputs import Outcar, Procar
 class KXKYSlice:
     ky: int
     procar: Procar
-    outcar: Outcar
+    outcar: Outcar | None
     kpoints: Kpoints
 
 
