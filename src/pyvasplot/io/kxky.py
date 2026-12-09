@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 from pymatgen.core import IStructure
@@ -10,12 +11,14 @@ from pyvasplot.data import KXKYData, KXKYSlice, VASPData
 def load_kxky(path: Path, show_progress: bool = False) -> VASPData:
     """Load a KXKY calculation consisting of indexed VASP files."""
 
-    procar_files = _sort_indexed_files(path, "PROCAR.*")
-    outcar_files = _sort_indexed_files(path, "OUTCAR.*")
-    kpoints_files = _sort_indexed_files(path, "KPOINTS.*")
+    procar_files = _sort_indexed_files(path, "PROCAR*")
+    outcar_files = _sort_indexed_files(path, "OUTCAR*")
+    kpoints_files = _sort_indexed_files(path, "KPOINTS*")
 
     if not procar_files:
-        raise FileNotFoundError(f"No PROCAR.* files found in KXKY directory: {path}")
+        raise FileNotFoundError(
+            f"No indexed PROCAR files found in KXKY directory: {path}"
+        )
 
     if not (len(procar_files) == len(outcar_files) == len(kpoints_files)):
         raise ValueError(
@@ -57,12 +60,16 @@ def load_kxky(path: Path, show_progress: bool = False) -> VASPData:
 
 
 def _sort_indexed_files(path: Path, pattern: str) -> list[Path]:
-    files = list(path.glob(pattern))
+    prefix = pattern.removesuffix("*")
+    files = [file for file in path.glob(pattern) if file.name != prefix]
+    index_pattern = re.compile(rf"{re.escape(prefix)}[._]?(\d+)")
 
-    try:
-        return sorted(
-            files,
-            key=lambda file: int(file.name.rsplit(".", 1)[1]),
-        )
-    except ValueError as exc:
-        raise ValueError(f"Expected indexed files matching {pattern!r}") from exc
+    def get_index(file: Path) -> int:
+        match = index_pattern.fullmatch(file.name)
+        if match is None:
+            raise ValueError(
+                f"Expected indexed files matching {pattern!r}; got {file.name!r}"
+            )
+        return int(match.group(1))
+
+    return sorted(files, key=get_index)
