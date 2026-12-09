@@ -39,6 +39,7 @@ class PyVASP:
 
         self._data = VASPData()
         self._eshift = 0.0
+        self._efermi: float | None = None
         self._selected_ky = 0
 
     def load(
@@ -164,8 +165,14 @@ class PyVASP:
         return self.procar.data[Spin.up]
 
     @property
-    def efermi(self):
+    def efermi(self) -> float | None:
+        if self._efermi is not None:
+            return self._efermi
         return self.outcar.efermi if self.outcar is not None else None
+
+    @efermi.setter
+    def efermi(self, value: float | None) -> None:
+        self._efermi = value
 
     @property
     def nbands(self) -> int:

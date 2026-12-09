@@ -68,3 +68,7 @@ class TestLoadKxky(unittest.TestCase):
             dft = PyVASP(".", calculation_type="KXKY", local_dir=temp_dir)
             dft._data = data
             self.assertIsNone(dft.efermi)
+            dft.efermi = 1.25
+            self.assertEqual(dft.efermi, 1.25)
+            dft.efermi = None
+            self.assertIsNone(dft.efermi)

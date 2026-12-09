@@ -172,8 +172,15 @@ class TestPyVASP(unittest.TestCase):
         )
 
         dft.load(reload=True)
+
         self.assertEqual(dft.cache_path.parent, self.cache_dir)
         self.assert_bs_path_data(dft)
+
+        outcar_efermi = dft.efermi
+        dft.efermi = 1.25
+        self.assertEqual(dft.efermi, 1.25)
+        dft.efermi = None
+        self.assertEqual(dft.efermi, outcar_efermi)
 
     def test_load_kxky_from_zip(self):
         """Load a KXKY calculation from a ZIP archive."""
