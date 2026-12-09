@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 
@@ -198,6 +199,23 @@ class TestPyVASP(unittest.TestCase):
         )
 
         self.assert_kxky_data(dft)
+
+        cached_dft = PyVASP(
+            self.test_data_AuSi_zip,
+            sub_path="BS_BZ",
+            calculation_type="KXKY",
+            local_dir=self.cache_dir,
+        )
+
+        with patch(
+            "pyvasplot.io.loader.DataSource",
+            side_effect=AssertionError("Cache miss: KXKY source was reopened"),
+        ):
+            cached_dft.load()
+
+        self.assertIsNotNone(cached_dft.kxky)
+        self.assertEqual(cached_dft.nky, dft.nky)
+        self.assert_kxky_data(cached_dft)
 
     def test_load_so_static_from_directory(self):
         """Load an SO calculation from its concrete directory."""
