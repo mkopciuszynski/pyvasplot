@@ -22,8 +22,9 @@ def load(
     sub_path: str | Path | None = None,
     reload: bool = False,
     show_progress: bool = False,
+    ignore_outcar: bool = False,
 ) -> VASPData:
-    """Load a VASP calculation from a directory or ZIP archive."""
+    """Load data, optionally skipping OUTCAR on fresh loads; cache hits are unchanged."""
 
     if not reload and cache_path.exists():
         try:
@@ -39,6 +40,7 @@ def load(
             calculation_path,
             calculation_type,
             show_progress=show_progress,
+            ignore_outcar=ignore_outcar,
         )
 
     _save_cache(cache_path, data)
@@ -50,16 +52,21 @@ def _load_calculation(
     path: Path,
     calculation_type: CalculationType,
     show_progress: bool = False,
+    ignore_outcar: bool = False,
 ) -> VASPData:
     """Load a calculation using the appropriate loader."""
 
     if calculation_type.is_kxky:
-        return load_kxky(path, show_progress=show_progress)
+        return load_kxky(
+            path,
+            show_progress=show_progress,
+            ignore_outcar=ignore_outcar,
+        )
 
     if calculation_type.is_hse:
-        return load_hse(path, calculation_type)
+        return load_hse(path, calculation_type, ignore_outcar=ignore_outcar)
 
-    return load_bs(path, calculation_type)
+    return load_bs(path, calculation_type, ignore_outcar=ignore_outcar)
 
 
 def _load_cache(cache_path: Path) -> VASPData:

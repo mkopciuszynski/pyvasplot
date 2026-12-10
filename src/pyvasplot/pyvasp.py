@@ -45,9 +45,10 @@ class PyVASP:
     def load(
         self,
         reload: bool = False,
+        ignore_outcar: bool = False,
         show_progress: bool = False,
     ) -> None:
-        """Load calculation data, optionally showing progress for long loads."""
+        """Load data, optionally skipping OUTCAR on fresh loads; cache hits are unchanged."""
         if self.calculation_type is None:
             raise ValueError(
                 "Could not determine the calculation type. "
@@ -62,6 +63,7 @@ class PyVASP:
             cache_path=self.cache_path,
             sub_path=self.sub_path,
             reload=reload,
+            ignore_outcar=ignore_outcar,
             show_progress=show_progress,
         )
 
@@ -165,6 +167,7 @@ class PyVASP:
 
     @property
     def efermi(self) -> float | None:
+        """Fermi energy, preferring a manually set value over the selected OUTCAR."""
         if self._efermi is not None:
             return self._efermi
         return self.outcar.efermi if self.outcar is not None else None

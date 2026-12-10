@@ -8,7 +8,7 @@ import numpy as np
 
 from pyvasplot import PyVASP
 from pyvasplot.data import VASPData
-from pyvasplot.io.loader import _load_cache, load
+from pyvasplot.io.loader import _load_cache, _load_calculation, load
 from pyvasplot.types import CalculationType
 
 DATA_DIR = Path(__file__).parent / "data"
@@ -310,6 +310,76 @@ class TestPyVASP(unittest.TestCase):
         self.assertIsInstance(data, VASPData)
         load_calculation.assert_called_once()
         self.assertIsInstance(_load_cache(cache_path), VASPData)
+
+    def test_load_passes_ignore_outcar_to_fresh_loads(self):
+        dft = PyVASP(
+            "source",
+            calculation_type=CalculationType.BS_KPATH,
+            local_dir=self.tmp_dir,
+        )
+
+        with (
+            patch("pyvasplot.io.loader.DataSource") as data_source,
+            patch(
+                "pyvasplot.io.loader._load_calculation",
+                return_value=VASPData(),
+            ) as load_calculation,
+        ):
+            data_source.return_value.__enter__.return_value = self.tmp_dir
+            dft.load(reload=True, ignore_outcar=True)
+
+        load_calculation.assert_called_once_with(
+            self.tmp_dir,
+            CalculationType.BS_KPATH,
+            show_progress=False,
+            ignore_outcar=True,
+        )
+
+    def test_calculation_loaders_receive_ignore_outcar(self):
+        path = self.tmp_dir
+        with (
+            patch("pyvasplot.io.loader.load_bs", return_value=VASPData()) as load_bs,
+            patch("pyvasplot.io.loader.load_hse", return_value=VASPData()) as load_hse,
+            patch(
+                "pyvasplot.io.loader.load_kxky",
+                return_value=VASPData(),
+            ) as load_kxky,
+        ):
+            _load_calculation(path, CalculationType.BS, ignore_outcar=True)
+            _load_calculation(path, CalculationType.HSE06, ignore_outcar=True)
+            _load_calculation(path, CalculationType.KXKY, ignore_outcar=True)
+
+        load_bs.assert_called_once_with(
+            path,
+            CalculationType.BS,
+            ignore_outcar=True,
+        )
+        load_hse.assert_called_once_with(
+            path,
+            CalculationType.HSE06,
+            ignore_outcar=True,
+        )
+        load_kxky.assert_called_once_with(
+            path,
+            show_progress=False,
+            ignore_outcar=True,
+        )
+
+    def test_ignore_outcar_does_not_change_cache_hits(self):
+        cache_path = self.tmp_dir / "cached.pkl"
+        with cache_path.open("wb") as file:
+            dill.dump(VASPData(outcar="cached OUTCAR"), file)
+
+        with patch("pyvasplot.io.loader.DataSource") as data_source:
+            data = load(
+                path="source",
+                calculation_type=CalculationType.BS_KPATH,
+                cache_path=cache_path,
+                ignore_outcar=True,
+            )
+
+        data_source.assert_not_called()
+        self.assertEqual(data.outcar, "cached OUTCAR")
 
     def test_paths_and_representations(self):
         """Expose absolute paths and safe object representations."""
