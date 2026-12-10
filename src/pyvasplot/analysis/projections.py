@@ -24,6 +24,15 @@ from pyvasplot.analysis.bands import _shifted_energy
 from pyvasplot.pyvasp import PyVASP
 
 
+def _validate_k_interpolation_factor(factor: int) -> None:
+    if (
+        isinstance(factor, bool)
+        or not isinstance(factor, (int, np.integer))
+        or factor < 1
+    ):
+        raise ValueError("k_interpolation_factor must be a positive integer.")
+
+
 def generate_procar_bands(
     dft: PyVASP,
     ions: int | Sequence[int] | np.ndarray | None = None,
@@ -61,13 +70,18 @@ def generate_procar_map(
     e_max: float = 1.0,
     ek_size: int = 256,
     lorentz_width: float = 0.04,
-    interp_k: int = 2,
+    k_interpolation_factor: int = 2,
 ) -> tuple[NDArray, NDArray, NDArray]:
     """Generate an interpolated spectral map and its k and energy coordinates.
 
     The returned tuple contains ``(map, kx, energy)``. The map is indexed as
     ``map[kx_index, energy_index]``.
+
+    ``k_interpolation_factor`` is the number of subdivisions per original
+    k interval. A value of 1 keeps the original k-point sampling.
     """
+    _validate_k_interpolation_factor(k_interpolation_factor)
+
     kx, bands, procar_data = _prepare_projection_data(
         dft,
         k_section=k_section,
@@ -93,7 +107,7 @@ def generate_procar_map(
     kx_interp = np.linspace(
         kx.min(),
         kx.max(),
-        len(kx) * interp_k,
+        (len(kx) - 1) * k_interpolation_factor + 1,
     )
     procar_map_interp = _interpolate_map(
         kx,
@@ -115,13 +129,18 @@ def generate_procar_kxky_map(
     e_cut_width: float = 0.1,
     ek_size: int = 256,
     lorentz_width: float = 0.04,
-    interp_k: int = 1,
+    k_interpolation_factor: int = 1,
 ) -> tuple[NDArray, NDArray, NDArray]:
     """Generate a KXKY spectral map and its ``kx`` and ``ky`` coordinates.
 
     The returned tuple contains ``(map, kx, ky)``. The map is indexed as
     ``map[kx_index, ky_index]`` and can be used to construct an xarray
     ``DataArray`` with dimensions ``("kx", "ky")``.
+
+    ``e_cut_width`` sets the sampled energy range to
+    ``e_cut +/- 5 * e_cut_width``. ``ek_size`` is the number of energy samples.
+    ``k_interpolation_factor`` is the number of subdivisions per original
+    kx interval; a value of 1 keeps the original kx sampling.
     """
     if dft.kxky is None:
         raise RuntimeError("KXKY data has not been loaded.")
@@ -135,8 +154,7 @@ def generate_procar_kxky_map(
     if ek_size < 2:
         raise ValueError("ek_size must be at least 2.")
 
-    if interp_k < 1:
-        raise ValueError("interp_k must be at least 1.")
+    _validate_k_interpolation_factor(k_interpolation_factor)
 
     original_ky = dft.selected_ky
     n_ky = dft.nky
@@ -187,7 +205,7 @@ def generate_procar_kxky_map(
     kx_interp = np.linspace(
         kx.min(),
         kx.max(),
-        len(kx) * interp_k,
+        (len(kx) - 1) * k_interpolation_factor + 1,
     )
     map_kxky_interp = np.empty((len(kx_interp), n_ky))
 

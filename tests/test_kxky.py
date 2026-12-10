@@ -6,6 +6,7 @@ from unittest.mock import Mock, call, patch
 import numpy as np
 
 from pyvasplot.analysis import generate_procar_kxky_map
+from pyvasplot.analysis.projections import generate_procar_map
 from pyvasplot.io.kxky import _sort_indexed_files, load_kxky
 from pyvasplot.pyvasp import PyVASP
 
@@ -207,10 +208,50 @@ class TestGenerateProcarKxkyMap(unittest.TestCase):
             data, kx_coordinates, ky_coordinates = generate_procar_kxky_map(
                 dft,
                 ek_size=10,
-                interp_k=2,
+                k_interpolation_factor=2,
             )
 
-        np.testing.assert_allclose(data, [[1.0, 2.0]] * 4)
-        np.testing.assert_allclose(kx_coordinates, [0.0, 1 / 3, 2 / 3, 1.0])
+        np.testing.assert_allclose(data, [[1.0, 2.0]] * 3)
+        np.testing.assert_allclose(kx_coordinates, [0.0, 0.5, 1.0])
         np.testing.assert_allclose(ky_coordinates, [0.0, 2.0])
         self.assertEqual(dft.selected_ky, 1)
+
+    def test_map_interpolation_factor_subdivides_each_interval(self):
+        dft = Mock()
+        dft.procar.orbitals = ["s"]
+        kx = np.array([0.0, 1.0, 2.0])
+        bands = np.zeros((3, 1))
+        procar_data = np.zeros((3, 1, 1, 1))
+        procar_map = np.arange(9.0).reshape(3, 3)
+
+        with (
+            patch(
+                "pyvasplot.analysis.projections._prepare_projection_data",
+                return_value=(kx, bands, procar_data),
+            ),
+            patch("pyvasplot.analysis.projections._project_procar"),
+            patch(
+                "pyvasplot.analysis.projections._make_energy_map",
+                return_value=procar_map,
+            ),
+        ):
+            data, kx_coordinates, _ = generate_procar_map(
+                dft,
+                ek_size=3,
+                k_interpolation_factor=2,
+            )
+
+        self.assertEqual(data.shape, (5, 3))
+        np.testing.assert_allclose(kx_coordinates, [0.0, 0.5, 1.0, 1.5, 2.0])
+
+    def test_map_generators_reject_non_positive_or_non_integer_factors(self):
+        for generator in (generate_procar_map, generate_procar_kxky_map):
+            for factor in (0, -1, 1.5, True):
+                with (
+                    self.subTest(generator=generator.__name__, factor=factor),
+                    self.assertRaisesRegex(
+                        ValueError,
+                        "k_interpolation_factor must be a positive integer",
+                    ),
+                ):
+                    generator(Mock(kxky=Mock()), k_interpolation_factor=factor)

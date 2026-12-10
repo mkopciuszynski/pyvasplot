@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -8,6 +9,7 @@ import numpy as np
 from pyvasplot import PyVASP
 from pyvasplot.analysis.kpath import generate_kpath_bands
 from pyvasplot.plotting import plot_bands, plot_procar_bands
+from pyvasplot.plotting.projections import plot_procar_map
 from pyvasplot.plotting.structure import plot_structure
 
 DATA_DIR = Path(__file__).parent / "data"
@@ -130,6 +132,22 @@ class TestPlot(unittest.TestCase):
 
         ax = plot_procar_bands(self.dft, ions=[], orbitals=[])
         self.assertIsNotNone(ax)
+
+    def test_plot_procar_map_forwards_k_interpolation_factor(self):
+        kx = np.linspace(0.0, 1.0, 3)
+        energy = np.linspace(-3.0, 1.0, 5)
+        data = np.ones((len(kx), len(energy)))
+
+        with patch(
+            "pyvasplot.plotting.projections.generate_procar_map",
+            return_value=(data, kx, energy),
+        ) as generate_map:
+            plot_procar_map(self.dft, k_interpolation_factor=3)
+
+        self.assertEqual(
+            generate_map.call_args.kwargs["k_interpolation_factor"],
+            3,
+        )
 
 
 if __name__ == "__main__":

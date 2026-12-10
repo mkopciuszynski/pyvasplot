@@ -92,12 +92,16 @@ def plot_procar_map(
     e_max: float = 1.0,
     ek_size: int = 256,
     lorentz_width: float = 0.04,
-    interp_k: int = 2,
+    k_interpolation_factor: int = 2,
     cmap: str = "inferno",
     ax: plt.Axes | None = None,
     **kwargs,
 ) -> plt.Axes:
-    """Create an ARPES-like map from PROCAR projections."""
+    """Create an ARPES-like map from PROCAR projections.
+
+    ``k_interpolation_factor`` sets the number of subdivisions per original
+    k interval; 1 keeps the original k-point sampling.
+    """
     procar_map_interp, kx_interp, _ = generate_procar_map(
         dft,
         ions=ions,
@@ -109,7 +113,7 @@ def plot_procar_map(
         e_max=e_max,
         ek_size=ek_size,
         lorentz_width=lorentz_width,
-        interp_k=interp_k,
+        k_interpolation_factor=k_interpolation_factor,
     )
     k_extent = k_norm if k_norm is not None else float(kx_interp.max())
 
@@ -163,11 +167,15 @@ def plot_procar_scatter(
     min_val: float = 0.01,
     norm_val: float = 0.5,
     lorentz_width: float = 0.04,
-    interp_k: int = 1,
+    k_interpolation_factor: int = 1,
     ax: plt.Axes | None = None,
     **kwargs,
 ) -> plt.Axes:
-    """Create a scatter-style ARPES map from PROCAR projections."""
+    """Create a scatter-style ARPES map from PROCAR projections.
+
+    ``k_interpolation_factor`` sets the number of subdivisions per original
+    k interval; 1 keeps the original k-point sampling.
+    """
     procar_map_interp, kx_interp, energy_vec = generate_procar_map(
         dft,
         ions=ions,
@@ -179,7 +187,7 @@ def plot_procar_scatter(
         e_max=e_max,
         ek_size=ek_size,
         lorentz_width=lorentz_width,
-        interp_k=interp_k,
+        k_interpolation_factor=k_interpolation_factor,
     )
 
     k_mat, energy_mat = np.meshgrid(
@@ -224,12 +232,18 @@ def plot_procar_kxky(
     e_cut_width: float = 0.1,
     ek_size: int = 256,
     lorentz_width: float = 0.04,
-    interp_k: int = 1,
+    k_interpolation_factor: int = 1,
     cmap: str = "inferno",
     ax: plt.Axes | None = None,
     **kwargs,
 ) -> plt.Axes:
-    """Create a KXKY spectral map from PROCAR projections."""
+    """Create a KXKY spectral map from PROCAR projections.
+
+    ``e_cut_width`` sets the sampled energy range to
+    ``e_cut +/- 5 * e_cut_width``. ``ek_size`` is the number of energy samples.
+    ``k_interpolation_factor`` sets the number of subdivisions per original
+    kx interval; 1 keeps the original kx sampling.
+    """
     map_kxky_interp, kx_interp, _ = generate_procar_kxky_map(
         dft,
         ions=ions,
@@ -240,7 +254,7 @@ def plot_procar_kxky(
         e_cut_width=e_cut_width,
         ek_size=ek_size,
         lorentz_width=lorentz_width,
-        interp_k=interp_k,
+        k_interpolation_factor=k_interpolation_factor,
     )
 
     kx_extent = kx_norm if kx_norm is not None else float(kx_interp.max())
