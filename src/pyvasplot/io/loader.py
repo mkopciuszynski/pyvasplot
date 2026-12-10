@@ -1,3 +1,4 @@
+import warnings
 from pathlib import Path
 
 import dill
@@ -8,6 +9,10 @@ from pyvasplot.io.hse import load_hse
 from pyvasplot.io.kxky import load_kxky
 from pyvasplot.io.source import DataSource
 from pyvasplot.types import CalculationType
+
+
+class _InvalidCacheFormatError(TypeError):
+    pass
 
 
 def load(
@@ -21,7 +26,13 @@ def load(
     """Load a VASP calculation from a directory or ZIP archive."""
 
     if not reload and cache_path.exists():
-        return _load_cache(cache_path)
+        try:
+            return _load_cache(cache_path)
+        except _InvalidCacheFormatError as exc:
+            warnings.warn(
+                f"{exc} Rebuilding the cache from the source data.",
+                stacklevel=2,
+            )
 
     with DataSource(path, subpath=sub_path) as calculation_path:
         data = _load_calculation(
@@ -58,9 +69,11 @@ def _load_cache(cache_path: Path) -> VASPData:
         data = dill.load(file)
 
     if not isinstance(data, VASPData):
-        raise TypeError(
+        actual_type = f"{type(data).__module__}.{type(data).__qualname__}"
+        raise _InvalidCacheFormatError(
             f"Invalid cache format in {cache_path}: "
-            f"expected VASPData, got {type(data).__name__}"
+            f"expected {VASPData.__module__}.{VASPData.__qualname__}, "
+            f"got {actual_type}"
         )
 
     return data

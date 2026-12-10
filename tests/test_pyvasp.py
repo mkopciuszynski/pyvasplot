@@ -3,9 +3,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import dill
 import numpy as np
 
 from pyvasplot import PyVASP
+from pyvasplot.data import VASPData
+from pyvasplot.io.loader import _load_cache, load
+from pyvasplot.types import CalculationType
 
 DATA_DIR = Path(__file__).parent / "data"
 
@@ -282,6 +286,30 @@ class TestPyVASP(unittest.TestCase):
         cached_dft.load()
 
         self.assert_bs_path_data(cached_dft)
+
+    def test_rebuilds_cache_with_incompatible_data_type(self):
+        cache_path = self.tmp_dir / "invalid.pkl"
+        with cache_path.open("wb") as file:
+            dill.dump("not VASPData", file)
+
+        with (
+            patch("pyvasplot.io.loader.DataSource") as data_source,
+            patch(
+                "pyvasplot.io.loader._load_calculation",
+                return_value=VASPData(),
+            ) as load_calculation,
+            self.assertWarnsRegex(UserWarning, "Rebuilding the cache"),
+        ):
+            data_source.return_value.__enter__.return_value = self.tmp_dir
+            data = load(
+                path="source",
+                calculation_type=CalculationType.BS_KPATH,
+                cache_path=cache_path,
+            )
+
+        self.assertIsInstance(data, VASPData)
+        load_calculation.assert_called_once()
+        self.assertIsInstance(_load_cache(cache_path), VASPData)
 
     def test_paths_and_representations(self):
         """Expose absolute paths and safe object representations."""
