@@ -179,6 +179,17 @@ class TestLoadKxky(unittest.TestCase):
 
 
 class TestGenerateProcarKxkyMap(unittest.TestCase):
+    def test_requires_multiple_ky_slices_and_preserves_selection(self):
+        dft = Mock()
+        dft.kxky = Mock()
+        dft.selected_ky = 0
+        dft.nky = 1
+
+        with self.assertRaisesRegex(ValueError, "n_ky must be at least 2"):
+            generate_procar_kxky_map(dft)
+
+        self.assertEqual(dft.selected_ky, 0)
+
     def test_returns_map_and_coordinates_and_restores_selected_ky(self):
         dft = Mock()
         dft.kxky = Mock()
@@ -208,13 +219,104 @@ class TestGenerateProcarKxkyMap(unittest.TestCase):
             data, kx_coordinates, ky_coordinates = generate_procar_kxky_map(
                 dft,
                 ek_size=10,
-                k_interpolation_factor=2,
+                kx_interpolation_factor=2,
+                ky_interpolation_factor=2,
             )
 
-        np.testing.assert_allclose(data, [[1.0, 2.0]] * 3)
+        np.testing.assert_allclose(data, [[1.0, 1.5, 2.0]] * 3)
         np.testing.assert_allclose(kx_coordinates, [0.0, 0.5, 1.0])
-        np.testing.assert_allclose(ky_coordinates, [0.0, 2.0])
+        np.testing.assert_allclose(ky_coordinates, [0.0, 1.0, 2.0])
+        self.assertEqual(data.shape, (len(kx_coordinates), len(ky_coordinates)))
         self.assertEqual(dft.selected_ky, 1)
+
+    def test_ky_spline_is_skipped_without_a_positive_ky_extent(self):
+        dft = Mock()
+        dft.kxky = Mock()
+        dft.selected_ky = 0
+        dft.nky = 2
+        dft.kynorm = 0.0
+        dft.procar.orbitals = ["s"]
+
+        kx = np.array([0.0, 1.0])
+        bands = np.zeros((2, 1))
+        procar_data = np.zeros((2, 1, 1, 1))
+
+        def make_energy_map(dft, *_):
+            return np.full((2, 10), dft.selected_ky + 1.0)
+
+        with (
+            patch(
+                "pyvasplot.analysis.projections._prepare_projection_data",
+                return_value=(kx, bands, procar_data),
+            ),
+            patch("pyvasplot.analysis.projections._project_procar"),
+            patch(
+                "pyvasplot.analysis.projections._make_energy_map",
+                side_effect=make_energy_map,
+            ),
+        ):
+            data, _, ky_coordinates = generate_procar_kxky_map(
+                dft,
+                ek_size=10,
+            )
+
+        self.assertEqual(data.shape, (2, 2))
+        np.testing.assert_allclose(ky_coordinates, [0.0, 0.0])
+
+        with (
+            patch(
+                "pyvasplot.analysis.projections._prepare_projection_data",
+                return_value=(kx, bands, procar_data),
+            ),
+            patch("pyvasplot.analysis.projections._project_procar"),
+            patch(
+                "pyvasplot.analysis.projections._make_energy_map",
+                side_effect=make_energy_map,
+            ),
+            self.assertRaisesRegex(ValueError, "ky coordinates must be strictly increasing"),
+        ):
+            generate_procar_kxky_map(
+                dft,
+                ek_size=10,
+                ky_interpolation_factor=2,
+            )
+
+    def test_ky_interpolation_is_independent_of_kx_interpolation(self):
+        dft = Mock()
+        dft.kxky = Mock()
+        dft.selected_ky = 0
+        dft.nky = 2
+        dft.kynorm = 2.0
+        dft.procar.orbitals = ["s"]
+
+        kx = np.array([0.0, 1.0])
+        bands = np.zeros((2, 1))
+        procar_data = np.zeros((2, 1, 1, 1))
+
+        def make_energy_map(dft, *_):
+            return np.full((2, 10), dft.selected_ky + 1.0)
+
+        with (
+            patch(
+                "pyvasplot.analysis.projections._prepare_projection_data",
+                return_value=(kx, bands, procar_data),
+            ),
+            patch("pyvasplot.analysis.projections._project_procar"),
+            patch(
+                "pyvasplot.analysis.projections._make_energy_map",
+                side_effect=make_energy_map,
+            ),
+        ):
+            data, kx_coordinates, ky_coordinates = generate_procar_kxky_map(
+                dft,
+                ek_size=10,
+                ky_interpolation_factor=2,
+            )
+
+        self.assertEqual(data.shape, (2, 3))
+        np.testing.assert_allclose(kx_coordinates, [0.0, 1.0])
+        np.testing.assert_allclose(ky_coordinates, [0.0, 1.0, 2.0])
+        self.assertEqual(data.shape, (len(kx_coordinates), len(ky_coordinates)))
 
     def test_map_interpolation_factor_subdivides_each_interval(self):
         dft = Mock()
@@ -245,13 +347,28 @@ class TestGenerateProcarKxkyMap(unittest.TestCase):
         np.testing.assert_allclose(kx_coordinates, [0.0, 0.5, 1.0, 1.5, 2.0])
 
     def test_map_generators_reject_non_positive_or_non_integer_factors(self):
-        for generator in (generate_procar_map, generate_procar_kxky_map):
-            for factor in (0, -1, 1.5, True):
+        for factor in (0, -1, 1.5, True):
+            with (
+                self.subTest(generator="generate_procar_map", factor=factor),
+                self.assertRaisesRegex(
+                    ValueError,
+                    "k_interpolation_factor must be a positive integer",
+                ),
+            ):
+                generate_procar_map(
+                    Mock(),
+                    k_interpolation_factor=factor,
+                )
+
+            for name in ("kx_interpolation_factor", "ky_interpolation_factor"):
                 with (
-                    self.subTest(generator=generator.__name__, factor=factor),
+                    self.subTest(generator=name, factor=factor),
                     self.assertRaisesRegex(
                         ValueError,
-                        "k_interpolation_factor must be a positive integer",
+                        f"{name} must be a positive integer",
                     ),
                 ):
-                    generator(Mock(kxky=Mock()), k_interpolation_factor=factor)
+                    generate_procar_kxky_map(
+                        Mock(kxky=Mock()),
+                        **{name: factor},
+                    )

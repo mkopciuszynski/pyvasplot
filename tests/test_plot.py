@@ -9,7 +9,7 @@ import numpy as np
 from pyvasplot import PyVASP
 from pyvasplot.analysis.kpath import generate_kpath_bands
 from pyvasplot.plotting import plot_bands, plot_procar_bands
-from pyvasplot.plotting.projections import plot_procar_map
+from pyvasplot.plotting.projections import plot_procar_kxky, plot_procar_map
 from pyvasplot.plotting.structure import plot_structure
 
 DATA_DIR = Path(__file__).parent / "data"
@@ -146,6 +146,32 @@ class TestPlot(unittest.TestCase):
 
         self.assertEqual(
             generate_map.call_args.kwargs["k_interpolation_factor"],
+            3,
+        )
+
+    def test_plot_procar_kxky_forwards_both_interpolation_factors(self):
+        kx = np.linspace(0.0, 1.0, 3)
+        ky = np.linspace(0.0, 1.0, 4)
+        data = np.ones((len(kx), len(ky)))
+
+        with patch(
+            "pyvasplot.plotting.projections.generate_procar_kxky_map",
+            return_value=(data, kx, ky),
+        ) as generate_map:
+            plot_procar_kxky(
+                self.dft,
+                kx_norm=1.0,
+                ky_norm=1.0,
+                kx_interpolation_factor=2,
+                ky_interpolation_factor=3,
+            )
+
+        self.assertEqual(
+            generate_map.call_args.kwargs["kx_interpolation_factor"],
+            2,
+        )
+        self.assertEqual(
+            generate_map.call_args.kwargs["ky_interpolation_factor"],
             3,
         )
 

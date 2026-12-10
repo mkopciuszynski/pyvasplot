@@ -232,7 +232,8 @@ def plot_procar_kxky(
     e_cut_width: float = 0.1,
     ek_size: int = 256,
     lorentz_width: float = 0.04,
-    k_interpolation_factor: int = 1,
+    kx_interpolation_factor: int = 1,
+    ky_interpolation_factor: int = 1,
     cmap: str = "inferno",
     ax: plt.Axes | None = None,
     **kwargs,
@@ -241,8 +242,9 @@ def plot_procar_kxky(
 
     ``e_cut_width`` sets the sampled energy range to
     ``e_cut +/- 5 * e_cut_width``. ``ek_size`` is the number of energy samples.
-    ``k_interpolation_factor`` sets the number of subdivisions per original
-    kx interval; 1 keeps the original kx sampling.
+    ``kx_interpolation_factor`` and ``ky_interpolation_factor`` set the number
+    of subdivisions per original interval on their respective axes. A value
+    of 1 keeps the original sampling on that axis.
     """
     map_kxky_interp, kx_interp, _ = generate_procar_kxky_map(
         dft,
@@ -254,7 +256,8 @@ def plot_procar_kxky(
         e_cut_width=e_cut_width,
         ek_size=ek_size,
         lorentz_width=lorentz_width,
-        k_interpolation_factor=k_interpolation_factor,
+        kx_interpolation_factor=kx_interpolation_factor,
+        ky_interpolation_factor=ky_interpolation_factor,
     )
 
     kx_extent = kx_norm if kx_norm is not None else float(kx_interp.max())
