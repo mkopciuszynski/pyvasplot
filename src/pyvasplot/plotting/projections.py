@@ -5,12 +5,10 @@ from collections.abc import Sequence
 import matplotlib.pyplot as plt
 import numpy as np
 
-from pyvasplot.plotting._bands import shifted_energy
-from pyvasplot.plotting._procar import (
-    interpolate_map,
-    make_energy_map,
-    prepare_projection_data,
-    project_procar,
+from pyvasplot.analysis.projections import (
+    generate_procar_bands,
+    generate_procar_kxky_map,
+    generate_procar_map,
 )
 from pyvasplot.pyvasp import PyVASP
 
@@ -31,24 +29,17 @@ def plot_procar_bands(
     **kwargs,
 ) -> plt.Axes:
     """Plot projected band structure using PROCAR weights."""
-    kx, bands, procar_data = prepare_projection_data(
+    kx, energy, projection = generate_procar_bands(
         dft,
+        ions=ions,
+        orbitals=orbitals,
         k_section=k_section,
         k_norm=k_norm,
         k_flip=k_flip,
     )
 
-    projection = project_procar(
-        procar_data,
-        dft.procar.orbitals,
-        ions,
-        orbitals,
-    )
-
     weight = (projection - min_val) * 1000 * norm_val
     valid = weight > 0
-
-    energy = shifted_energy(dft, bands)
 
     valid &= energy > e_min
     valid &= energy < e_max
@@ -107,43 +98,20 @@ def plot_procar_map(
     **kwargs,
 ) -> plt.Axes:
     """Create an ARPES-like map from PROCAR projections."""
-    kx, bands, procar_data = prepare_projection_data(
+    procar_map_interp, kx_interp, _ = generate_procar_map(
         dft,
+        ions=ions,
+        orbitals=orbitals,
         k_section=k_section,
         k_norm=k_norm,
         k_flip=k_flip,
+        e_min=e_min,
+        e_max=e_max,
+        ek_size=ek_size,
+        lorentz_width=lorentz_width,
+        interp_k=interp_k,
     )
-
-    projection = project_procar(
-        procar_data,
-        dft.procar.orbitals,
-        ions,
-        orbitals,
-    )
-
-    procar_map = make_energy_map(
-        dft,
-        kx,
-        bands,
-        projection,
-        e_min,
-        e_max,
-        ek_size,
-        lorentz_width,
-    )
-
-    kx_interp = np.linspace(
-        kx.min(),
-        kx.max(),
-        len(kx) * interp_k,
-    )
-
-    procar_map_interp = interpolate_map(
-        kx,
-        procar_map,
-        kx_interp,
-    )
-    k_extent = k_norm if k_norm is not None else float(kx.max())
+    k_extent = k_norm if k_norm is not None else float(kx_interp.max())
 
     if ax is None:
         _, ax = plt.subplots(figsize=(6, 4))
@@ -200,47 +168,18 @@ def plot_procar_scatter(
     **kwargs,
 ) -> plt.Axes:
     """Create a scatter-style ARPES map from PROCAR projections."""
-    kx, bands, procar_data = prepare_projection_data(
+    procar_map_interp, kx_interp, energy_vec = generate_procar_map(
         dft,
+        ions=ions,
+        orbitals=orbitals,
         k_section=k_section,
         k_norm=k_norm,
         k_flip=k_flip,
-    )
-
-    projection = project_procar(
-        procar_data,
-        dft.procar.orbitals,
-        ions,
-        orbitals,
-    )
-
-    procar_map = make_energy_map(
-        dft,
-        kx,
-        bands,
-        projection,
-        e_min,
-        e_max,
-        ek_size,
-        lorentz_width,
-    )
-
-    kx_interp = np.linspace(
-        kx.min(),
-        kx.max(),
-        len(kx) * interp_k,
-    )
-
-    procar_map_interp = interpolate_map(
-        kx,
-        procar_map,
-        kx_interp,
-    )
-
-    energy_vec = np.linspace(
-        e_min,
-        e_max,
-        ek_size,
+        e_min=e_min,
+        e_max=e_max,
+        ek_size=ek_size,
+        lorentz_width=lorentz_width,
+        interp_k=interp_k,
     )
 
     k_mat, energy_mat = np.meshgrid(
@@ -291,117 +230,26 @@ def plot_procar_kxky(
     **kwargs,
 ) -> plt.Axes:
     """Create a KXKY spectral map from PROCAR projections."""
-
-    if dft.kxky is None:
-        raise RuntimeError("KXKY data has not been loaded.")
-
-    if lorentz_width <= 0:
-        raise ValueError("lorentz_width must be greater than zero.")
-
-    if e_cut_width <= 0:
-        raise ValueError("e_cut_width must be greater than zero.")
-
-    if ek_size < 2:
-        raise ValueError("ek_size must be at least 2.")
-
-    if interp_k < 1:
-        raise ValueError("interp_k must be at least 1.")
-
-    original_ky = dft.selected_ky
-
-    try:
-        # Determine the kx coordinate from the first ky slice.
-        dft.selected_ky = 0
-
-        kx, bands, procar_data = prepare_projection_data(
-            dft,
-            k_norm=kx_norm,
-        )
-
-        projection = project_procar(
-            procar_data,
-            dft.procar.orbitals,
-            ions,
-            orbitals,
-        )
-
-        n_kx = len(kx)
-        n_ky = dft.nky
-
-        # Energy window around e_cut.
-        e_min = e_cut - e_cut_width * 5
-        e_max = e_cut + e_cut_width * 5
-
-        map_kxky = np.zeros((n_kx, n_ky))
-
-        for ky in range(n_ky):
-            dft.selected_ky = ky
-
-            kx, bands, procar_data = prepare_projection_data(
-                dft,
-                k_norm=kx_norm,
-            )
-
-            projection = project_procar(
-                procar_data,
-                dft.procar.orbitals,
-                ions,
-                orbitals,
-            )
-
-            procar_map = make_energy_map(
-                dft,
-                kx,
-                bands,
-                projection,
-                e_min,
-                e_max,
-                ek_size,
-                lorentz_width,
-            )
-
-            # Average the central 10% of the energy window.
-            center = ek_size // 2
-            half_width = max(
-                1,
-                int(ek_size * 0.05),
-            )
-
-            map_kxky[:, ky] = procar_map[
-                :,
-                center - half_width : center + half_width,
-            ].mean(axis=1)
-
-    finally:
-        dft.selected_ky = original_ky
-
-    # Interpolate along kx, consistent with plot_procar_map().
-    kx_interp = np.linspace(
-        kx.min(),
-        kx.max(),
-        len(kx) * interp_k,
+    map_kxky_interp, kx_interp, _ = generate_procar_kxky_map(
+        dft,
+        ions=ions,
+        orbitals=orbitals,
+        kx_norm=kx_norm,
+        ky_norm=ky_norm,
+        e_cut=e_cut,
+        e_cut_width=e_cut_width,
+        ek_size=ek_size,
+        lorentz_width=lorentz_width,
+        interp_k=interp_k,
     )
 
-    map_kxky_interp = np.empty(
-        (len(kx_interp), n_ky),
-    )
-
-    for ky in range(n_ky):
-        map_kxky_interp[:, ky] = interpolate_map(
-            kx,
-            map_kxky[:, ky, None],
-            kx_interp,
-        ).ravel()
+    kx_extent = kx_norm if kx_norm is not None else float(kx_interp.max())
+    ky_extent = ky_norm if ky_norm is not None else dft.kynorm
 
     if ax is None:
         _, ax = plt.subplots(
             figsize=(6, 4),
         )
-
-    # Physical extent.
-    kx_extent = kx_norm if kx_norm is not None else float(kx.max())
-
-    ky_extent = ky_norm if ky_norm is not None else dft.kynorm
 
     if k_mirror:
         map_mirrored = np.concatenate(

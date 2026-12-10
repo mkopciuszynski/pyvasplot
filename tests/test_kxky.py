@@ -3,6 +3,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, call, patch
 
+import numpy as np
+
+from pyvasplot.analysis import generate_procar_kxky_map
 from pyvasplot.io.kxky import _sort_indexed_files, load_kxky
 from pyvasplot.pyvasp import PyVASP
 
@@ -172,3 +175,42 @@ class TestLoadKxky(unittest.TestCase):
     def _create_indexed_files(path: Path, prefix: str, indices: list[int]) -> None:
         for index in indices:
             (path / f"{prefix}.{index}").touch()
+
+
+class TestGenerateProcarKxkyMap(unittest.TestCase):
+    def test_returns_map_and_coordinates_and_restores_selected_ky(self):
+        dft = Mock()
+        dft.kxky = Mock()
+        dft.selected_ky = 1
+        dft.nky = 2
+        dft.kynorm = 2.0
+        dft.procar.orbitals = ["s"]
+
+        kx = np.array([0.0, 1.0])
+        bands = np.zeros((2, 1))
+        procar_data = np.zeros((2, 1, 1, 1))
+
+        def make_energy_map(dft, *_):
+            return np.full((2, 10), dft.selected_ky + 1.0)
+
+        with (
+            patch(
+                "pyvasplot.analysis.projections._prepare_projection_data",
+                return_value=(kx, bands, procar_data),
+            ),
+            patch("pyvasplot.analysis.projections._project_procar"),
+            patch(
+                "pyvasplot.analysis.projections._make_energy_map",
+                side_effect=make_energy_map,
+            ),
+        ):
+            data, kx_coordinates, ky_coordinates = generate_procar_kxky_map(
+                dft,
+                ek_size=10,
+                interp_k=2,
+            )
+
+        np.testing.assert_allclose(data, [[1.0, 2.0]] * 4)
+        np.testing.assert_allclose(kx_coordinates, [0.0, 1 / 3, 2 / 3, 1.0])
+        np.testing.assert_allclose(ky_coordinates, [0.0, 2.0])
+        self.assertEqual(dft.selected_ky, 1)

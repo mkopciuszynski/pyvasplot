@@ -10,7 +10,7 @@ def generate_line_bands(
     dft: PyVASP,
     k_norm: float | None,
 ) -> tuple[NDArray, NDArray]:
-    """Generate a linear k-axis for non-path calculations."""
+    """Generate a linear k-axis and band energies for a non-path calculation."""
     if k_norm is None:
         k_norm = dft.knorm
 
@@ -19,7 +19,7 @@ def generate_line_bands(
     return kx, dft.eigenvalues
 
 
-def shifted_energy(
+def _shifted_energy(
     dft: PyVASP,
     bands: NDArray,
 ) -> NDArray:

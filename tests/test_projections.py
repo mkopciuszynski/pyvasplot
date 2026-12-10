@@ -7,9 +7,12 @@ from pymatgen.io.vasp.outputs import Outcar, Procar
 from pymatgen.util.typing import Spin
 
 from pyvasplot import PyVASP
-from pyvasplot.plotting._bands import shifted_energy
-from pyvasplot.plotting._procar import orbital_indices_for, project_procar
-from pyvasplot.plotting.projections import prepare_projection_data
+from pyvasplot.analysis._procar import (
+    orbital_indices_for,
+    prepare_projection_data,
+    project_procar,
+)
+from pyvasplot.analysis.bands import _shifted_energy
 
 DATA_DIR = Path(__file__).parent / "data"
 MODEL_DIR = DATA_DIR / "WSb_110_GGA_0012"
@@ -161,7 +164,7 @@ class TestProjections(unittest.TestCase):
         self.assertAlmostEqual(kx[0], 0.0)
         self.assertAlmostEqual(kx[-1], self.dft.knorm)
 
-        shifted_bands = shifted_energy(self.dft, bands)
+        shifted_bands = _shifted_energy(self.dft, bands)
 
         self.assertAlmostEqual(
             shifted_bands[0, 0], EXPECTED_BAND_ENERGIES[0, 0] - 4.5587, places=4

@@ -7,11 +7,8 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.interpolate import CubicSpline
 
-from pyvasplot.plotting._bands import (
-    generate_line_bands,
-    shifted_energy,
-)
-from pyvasplot.plotting.kpath import generate_kpath_bands
+from pyvasplot.analysis.bands import _shifted_energy, generate_line_bands
+from pyvasplot.analysis.kpath import generate_kpath_bands
 from pyvasplot.pyvasp import PyVASP
 
 
@@ -21,7 +18,13 @@ def prepare_projection_data(
     k_norm: float | None = None,
     k_flip: bool = False,
 ) -> tuple[NDArray, NDArray, NDArray]:
-    """Prepare coordinates, bands, and PROCAR data for projection plots."""
+    """Prepare coordinates, bands, and PROCAR data for projection calculations."""
+    if dft.procar is None:
+        raise RuntimeError("PROCAR data has not been loaded.")
+
+    if dft.calculation_type is None:
+        raise RuntimeError("Calculation type has not been determined.")
+
     procar_data = dft.procar_data
 
     if dft.calculation_type.is_path:
@@ -46,6 +49,19 @@ def prepare_projection_data(
     return kx, bands, procar_data
 
 
+def get_procar_orbitals(dft: PyVASP) -> Sequence[str]:
+    """Return orbital names for the currently selected PROCAR data."""
+    procar = dft.procar
+    if procar is None:
+        raise RuntimeError("PROCAR data has not been loaded.")
+
+    orbitals = procar.orbitals
+    if orbitals is None:
+        raise RuntimeError("PROCAR orbital data has not been loaded.")
+
+    return orbitals
+
+
 def project_procar(
     procar_data: NDArray,
     orbitals: Sequence[str],
@@ -64,13 +80,12 @@ def project_procar(
             selected_ions = list(range(procar_data.shape[2]))
 
     orbital_indices = orbital_indices_for(orbitals, selected_orbitals)
-
     data = np.sum(
         procar_data[:, :, :, orbital_indices],
         axis=3,
     )
-
     selected_data = data[:, :, selected_ions]
+
     if ion_reduction == "sum":
         return np.sum(selected_data, axis=2)
     if ion_reduction == "mean":
@@ -91,7 +106,7 @@ def make_energy_map(
     """Convert discrete bands into a Lorentzian-broadened map."""
     energy_vec = np.linspace(e_min, e_max, e_size)
     result = np.zeros((len(kx), e_size))
-    shifted_bands = shifted_energy(dft, bands)
+    shifted_bands = _shifted_energy(dft, bands)
 
     for ik in range(len(kx)):
         for ib in range(dft.nbands):

@@ -6,8 +6,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from pyvasplot import PyVASP
+from pyvasplot.analysis.kpath import generate_kpath_bands
 from pyvasplot.plotting import plot_bands, plot_procar_bands
-from pyvasplot.plotting.kpath import generate_kpath_bands
 from pyvasplot.plotting.structure import plot_structure
 
 DATA_DIR = Path(__file__).parent / "data"
