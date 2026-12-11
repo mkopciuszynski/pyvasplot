@@ -5,7 +5,7 @@ from unittest.mock import Mock, call, patch
 
 import numpy as np
 
-from pyvasplot.analysis import generate_procar_kxky_map
+from pyvasplot.analysis import generate_procar_kxky_map, mirror_kxky_map
 from pyvasplot.analysis.projections import generate_procar_map
 from pyvasplot.io.kxky import _sort_indexed_files, load_kxky
 from pyvasplot.pyvasp import PyVASP
@@ -223,9 +223,15 @@ class TestGenerateProcarKxkyMap(unittest.TestCase):
                 ky_interpolation_factor=2,
             )
 
-        np.testing.assert_allclose(data, [[1.0, 1.5, 2.0]] * 3)
-        np.testing.assert_allclose(kx_coordinates, [0.0, 0.5, 1.0])
-        np.testing.assert_allclose(ky_coordinates, [0.0, 1.0, 2.0])
+        np.testing.assert_allclose(data, [[2.0, 1.5, 1.0, 1.5, 2.0]] * 5)
+        np.testing.assert_allclose(
+            kx_coordinates,
+            [-1.0, -0.5, 0.0, 0.5, 1.0],
+        )
+        np.testing.assert_allclose(
+            ky_coordinates,
+            [-2.0, -1.0, 0.0, 1.0, 2.0],
+        )
         self.assertEqual(data.shape, (len(kx_coordinates), len(ky_coordinates)))
         self.assertEqual(dft.selected_ky, 1)
 
@@ -258,6 +264,8 @@ class TestGenerateProcarKxkyMap(unittest.TestCase):
             data, _, ky_coordinates = generate_procar_kxky_map(
                 dft,
                 ek_size=10,
+                kx_mirror=False,
+                ky_mirror=False,
             )
 
         self.assertEqual(data.shape, (2, 2))
@@ -279,6 +287,8 @@ class TestGenerateProcarKxkyMap(unittest.TestCase):
                 dft,
                 ek_size=10,
                 ky_interpolation_factor=2,
+                kx_mirror=False,
+                ky_mirror=False,
             )
 
     def test_ky_interpolation_is_independent_of_kx_interpolation(self):
@@ -311,6 +321,8 @@ class TestGenerateProcarKxkyMap(unittest.TestCase):
                 dft,
                 ek_size=10,
                 ky_interpolation_factor=2,
+                kx_mirror=False,
+                ky_mirror=False,
             )
 
         self.assertEqual(data.shape, (2, 3))
@@ -360,15 +372,82 @@ class TestGenerateProcarKxkyMap(unittest.TestCase):
                     k_interpolation_factor=factor,
                 )
 
-            for name in ("kx_interpolation_factor", "ky_interpolation_factor"):
-                with (
-                    self.subTest(generator=name, factor=factor),
-                    self.assertRaisesRegex(
-                        ValueError,
-                        f"{name} must be a positive integer",
-                    ),
-                ):
-                    generate_procar_kxky_map(
-                        Mock(kxky=Mock()),
-                        **{name: factor},
-                    )
+            with (
+                self.subTest(
+                    generator="kx_interpolation_factor",
+                    factor=factor,
+                ),
+                self.assertRaisesRegex(
+                    ValueError,
+                    "kx_interpolation_factor must be a positive integer",
+                ),
+            ):
+                generate_procar_kxky_map(
+                    Mock(kxky=Mock()),
+                    kx_interpolation_factor=factor,
+                )
+
+            with (
+                self.subTest(
+                    generator="ky_interpolation_factor",
+                    factor=factor,
+                ),
+                self.assertRaisesRegex(
+                    ValueError,
+                    "ky_interpolation_factor must be a positive integer",
+                ),
+            ):
+                generate_procar_kxky_map(
+                    Mock(kxky=Mock()),
+                    ky_interpolation_factor=factor,
+                )
+
+
+class TestMirrorKxkyMap(unittest.TestCase):
+    def test_mirrors_map_and_coordinates_without_repeating_zero(self):
+        data = np.arange(1, 10).reshape(3, 3)
+
+        mirrored, kx, ky = mirror_kxky_map(
+            data,
+            np.array([0.0, 1.0, 2.0]),
+            np.array([0.0, 1.0, 2.0]),
+        )
+
+        expected = np.array(
+            [
+                [9, 8, 7, 8, 9],
+                [6, 5, 4, 5, 6],
+                [3, 2, 1, 2, 3],
+                [6, 5, 4, 5, 6],
+                [9, 8, 7, 8, 9],
+            ]
+        )
+        np.testing.assert_array_equal(mirrored, expected)
+        np.testing.assert_array_equal(kx, [-2.0, -1.0, 0.0, 1.0, 2.0])
+        np.testing.assert_array_equal(ky, [-2.0, -1.0, 0.0, 1.0, 2.0])
+
+    def test_mirrors_each_axis_independently(self):
+        data = np.arange(1, 10).reshape(3, 3)
+        coordinates = np.array([0.0, 1.0, 2.0])
+
+        mirrored_kx, kx, ky = mirror_kxky_map(
+            data,
+            coordinates,
+            coordinates,
+            kx_mirror=True,
+            ky_mirror=False,
+        )
+        self.assertEqual(mirrored_kx.shape, (5, 3))
+        np.testing.assert_array_equal(kx, [-2.0, -1.0, 0.0, 1.0, 2.0])
+        np.testing.assert_array_equal(ky, coordinates)
+
+        mirrored_ky, kx, ky = mirror_kxky_map(
+            data,
+            coordinates,
+            coordinates,
+            kx_mirror=False,
+            ky_mirror=True,
+        )
+        self.assertEqual(mirrored_ky.shape, (3, 5))
+        np.testing.assert_array_equal(kx, coordinates)
+        np.testing.assert_array_equal(ky, [-2.0, -1.0, 0.0, 1.0, 2.0])

@@ -227,7 +227,8 @@ def plot_procar_kxky(
     orbitals: str | Sequence[str] | None = None,
     kx_norm: float | None = None,
     ky_norm: float | None = None,
-    k_mirror: bool = False,
+    kx_mirror: bool = False,
+    ky_mirror: bool = False,
     e_cut: float = 0.0,
     e_cut_width: float = 0.1,
     ek_size: int = 256,
@@ -245,8 +246,10 @@ def plot_procar_kxky(
     ``kx_interpolation_factor`` and ``ky_interpolation_factor`` set the number
     of subdivisions per original interval on their respective axes. A value
     of 1 keeps the original sampling on that axis.
+    ``kx_mirror`` and ``ky_mirror`` independently mirror the map across the
+    corresponding zero axis.
     """
-    map_kxky_interp, kx_interp, _ = generate_procar_kxky_map(
+    map_kxky_interp, kx_interp, ky_interp = generate_procar_kxky_map(
         dft,
         ions=ions,
         orbitals=orbitals,
@@ -258,6 +261,8 @@ def plot_procar_kxky(
         lorentz_width=lorentz_width,
         kx_interpolation_factor=kx_interpolation_factor,
         ky_interpolation_factor=ky_interpolation_factor,
+        kx_mirror=kx_mirror,
+        ky_mirror=ky_mirror,
     )
 
     kx_extent = kx_norm if kx_norm is not None else float(kx_interp.max())
@@ -268,33 +273,20 @@ def plot_procar_kxky(
             figsize=(6, 4),
         )
 
-    if k_mirror:
-        map_mirrored = np.concatenate(
-            (
-                np.flip(map_kxky_interp, axis=0),
-                map_kxky_interp,
-            ),
-            axis=0,
-        )
-
-        map_mirrored = np.concatenate(
-            (
-                np.flip(map_mirrored, axis=1),
-                map_mirrored,
-            ),
-            axis=1,
-        )
+    if kx_mirror or ky_mirror:
+        kx_step = kx_interp[1] - kx_interp[0]
+        ky_step = ky_interp[1] - ky_interp[0]
 
         ax.imshow(
-            map_mirrored.T,
+            map_kxky_interp.T,
             cmap=cmap,
             aspect="auto",
             origin="lower",
             extent=(
-                -kx_extent,
-                kx_extent,
-                -ky_extent,
-                ky_extent,
+                kx_interp[0] - kx_step / 2,
+                kx_interp[-1] + kx_step / 2,
+                ky_interp[0] - ky_step / 2,
+                ky_interp[-1] + ky_step / 2,
             ),
             **kwargs,
         )

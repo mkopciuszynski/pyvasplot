@@ -4,6 +4,7 @@ from pyvasplot.analysis.projections import (
     generate_procar_bands,
     generate_procar_kxky_map,
     generate_procar_map,
+    mirror_kxky_map,
 )
 
 __all__ = [
@@ -12,4 +13,5 @@ __all__ = [
     "generate_procar_bands",
     "generate_procar_kxky_map",
     "generate_procar_map",
+    "mirror_kxky_map",
 ]

@@ -164,6 +164,8 @@ class TestPlot(unittest.TestCase):
                 ky_norm=1.0,
                 kx_interpolation_factor=2,
                 ky_interpolation_factor=3,
+                kx_mirror=False,
+                ky_mirror=False,
             )
 
         self.assertEqual(
@@ -173,6 +175,53 @@ class TestPlot(unittest.TestCase):
         self.assertEqual(
             generate_map.call_args.kwargs["ky_interpolation_factor"],
             3,
+        )
+        self.assertFalse(generate_map.call_args.kwargs["kx_mirror"])
+        self.assertFalse(generate_map.call_args.kwargs["ky_mirror"])
+
+    def test_plot_procar_kxky_mirrors_each_axis_independently(self):
+        kx = np.array([0.0, 1.0])
+        ky = np.array([0.0, 1.0, 2.0])
+        data = np.arange(1, 7).reshape(2, 3)
+        mirrored_kx = np.concatenate((data[1:2, :], data), axis=0)
+        mirrored_kx_coordinates = np.array([-1.0, 0.0, 1.0])
+
+        with patch(
+            "pyvasplot.plotting.projections.generate_procar_kxky_map",
+            return_value=(mirrored_kx, mirrored_kx_coordinates, ky),
+        ):
+            ax = plot_procar_kxky(
+                self.dft,
+                kx_norm=1.0,
+                ky_norm=2.0,
+                kx_mirror=True,
+            )
+
+        image = ax.images[0]
+        self.assertEqual(image.get_array().shape, (3, 3))
+        np.testing.assert_allclose(
+            image.get_extent(),
+            (-1.5, 1.5, -0.5, 2.5),
+        )
+
+        mirrored_ky = np.concatenate((data[:, 1:][:, ::-1], data), axis=1)
+        mirrored_ky_coordinates = np.array([-2.0, -1.0, 0.0, 1.0, 2.0])
+        with patch(
+            "pyvasplot.plotting.projections.generate_procar_kxky_map",
+            return_value=(mirrored_ky, kx, mirrored_ky_coordinates),
+        ):
+            ax = plot_procar_kxky(
+                self.dft,
+                kx_norm=1.0,
+                ky_norm=2.0,
+                ky_mirror=True,
+            )
+
+        image = ax.images[0]
+        self.assertEqual(image.get_array().shape, (5, 2))
+        np.testing.assert_allclose(
+            image.get_extent(),
+            (-0.5, 1.5, -2.5, 2.5),
         )
 
 

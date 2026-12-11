@@ -122,6 +122,70 @@ def generate_procar_map(
     return procar_map_interp, kx_interp, energy
 
 
+def mirror_kxky_map(
+    map_kxky: NDArray,
+    kx: NDArray,
+    ky: NDArray,
+    kx_mirror: bool = True,
+    ky_mirror: bool = True,
+) -> tuple[NDArray, NDArray, NDArray]:
+    """Mirror a positive-quadrant KXKY map across either or both axes.
+
+    The input map is indexed as ``map[kx_index, ky_index]`` and both
+    coordinate arrays must start at zero and increase. The returned map and
+    coordinates include each zero axis once.
+    """
+    map_kxky = np.asarray(map_kxky)
+    kx = np.asarray(kx)
+    ky = np.asarray(ky)
+
+    if map_kxky.ndim != 2 or kx.ndim != 1 or ky.ndim != 1:
+        raise ValueError("map_kxky must be 2D and kx and ky must be 1D.")
+
+    if map_kxky.shape != (len(kx), len(ky)):
+        raise ValueError("map_kxky shape must match the kx and ky lengths.")
+
+    if len(kx) < 2 or len(ky) < 2:
+        raise ValueError("kx and ky must each contain at least two coordinates.")
+
+    if not np.isclose(kx[0], 0) or not np.isclose(ky[0], 0):
+        raise ValueError("kx and ky coordinates must start at zero.")
+
+    if not np.all(np.diff(kx) > 0) or not np.all(np.diff(ky) > 0):
+        raise ValueError("kx and ky coordinates must be strictly increasing.")
+
+    kx = kx.copy()
+    ky = ky.copy()
+    kx[0] = 0
+    ky[0] = 0
+
+    map_mirrored = map_kxky
+    kx_mirrored = kx
+    ky_mirrored = ky
+
+    if kx_mirror:
+        map_mirrored = np.concatenate(
+            (
+                np.flip(map_mirrored[1:, :], axis=0),
+                map_mirrored,
+            ),
+            axis=0,
+        )
+        kx_mirrored = np.concatenate((-kx[:0:-1], kx))
+
+    if ky_mirror:
+        map_mirrored = np.concatenate(
+            (
+                np.flip(map_mirrored[:, 1:], axis=1),
+                map_mirrored,
+            ),
+            axis=1,
+        )
+        ky_mirrored = np.concatenate((-ky[:0:-1], ky))
+
+    return map_mirrored, kx_mirrored, ky_mirrored
+
+
 def generate_procar_kxky_map(
     dft: PyVASP,
     ions: int | Sequence[int] | np.ndarray | None = None,
@@ -134,6 +198,8 @@ def generate_procar_kxky_map(
     lorentz_width: float = 0.04,
     kx_interpolation_factor: int = 1,
     ky_interpolation_factor: int = 1,
+    kx_mirror: bool = True,
+    ky_mirror: bool = True,
 ) -> tuple[NDArray, NDArray, NDArray]:
     """Generate a KXKY spectral map and its ``kx`` and ``ky`` coordinates.
 
@@ -146,7 +212,9 @@ def generate_procar_kxky_map(
     ``e_cut +/- 5 * e_cut_width``. ``ek_size`` is the number of energy samples.
     ``kx_interpolation_factor`` and ``ky_interpolation_factor`` set the number
     of subdivisions per original interval on their respective axes. A value
-    of 1 keeps the original sampling on that axis.
+    of 1 keeps the original sampling on that axis. ``kx_mirror`` and
+    ``ky_mirror`` independently mirror the map across their zero axes; both
+    default to ``True``.
     """
     if dft.kxky is None:
         raise RuntimeError("KXKY data has not been loaded.")
@@ -249,5 +317,14 @@ def generate_procar_kxky_map(
             map_kxky_interp.T,
             ky_interp,
         ).T
+
+    if kx_mirror or ky_mirror:
+        map_kxky_interp, kx_interp, ky_interp = mirror_kxky_map(
+            map_kxky_interp,
+            kx_interp,
+            ky_interp,
+            kx_mirror=kx_mirror,
+            ky_mirror=ky_mirror,
+        )
 
     return map_kxky_interp, kx_interp, ky_interp
