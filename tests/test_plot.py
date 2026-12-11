@@ -101,6 +101,16 @@ class TestPlot(unittest.TestCase):
             self.dft.nbands,
         )
 
+    def test_plot_bands_line_kwargs_include_overridable_defaults(self):
+        ax = plot_bands(self.dft, color="blue", linestyle="--")
+
+        self.assertEqual(ax.lines[0].get_color(), "blue")
+        self.assertEqual(ax.lines[0].get_linestyle(), "--")
+
+        ax = plot_bands(self.dft)
+        self.assertEqual(ax.lines[0].get_color(), "k")
+        self.assertEqual(ax.lines[0].get_linestyle(), "-")
+
     def test_plot_bands_uses_loaded_kpath_and_all_band_data(self):
         """Every plotted line should use the loaded k-path and energies."""
         ax = plot_bands(

@@ -21,7 +21,6 @@ def plot_bands(
     e_min: float = -3.0,
     e_max: float = 1.0,
     ax: Axes | None = None,
-    attr: str = "k-",
     **kwargs,
 ) -> Axes:
     """Plot band energies.
@@ -49,8 +48,6 @@ def plot_bands(
         Show k-point labels for complete path plots.
     ax
         Matplotlib axes.
-    attr
-        Matplotlib line style.
     **kwargs
         Additional arguments passed to ``ax.plot``.
     """
@@ -79,17 +76,17 @@ def plot_bands(
     if k_flip:
         bands = np.flip(bands, axis=0)
 
-    if "color" in kwargs:
-        attr = "-"
+    kwargs.setdefault("color", "k")
+    kwargs.setdefault("linestyle", "-")
 
     if ax is None:
         _, ax = plt.subplots()
 
     energy = _shifted_energy(dft, bands)
-    ax.plot(k_start + kx, energy, attr, **kwargs)
+    ax.plot(k_start + kx, energy, **kwargs)
 
     if k_mirror:
-        ax.plot(k_start - kx, energy, attr, **kwargs)
+        ax.plot(k_start - kx, energy, **kwargs)
 
     # ax.set_xlabel(r"$k$")
     ax.set_ylabel(r"$E - E_F$ (eV)")
