@@ -4,6 +4,7 @@ from collections.abc import Sequence
 
 import matplotlib.pyplot as plt
 from ase.visualize.plot import plot_atoms
+from matplotlib.axes import Axes
 from pymatgen.io.ase import AseAtomsAdaptor
 
 from pyvasplot.pyvasp import PyVASP
@@ -24,11 +25,11 @@ _VIEW_TITLES = {
 def plot_structure(
     dft: PyVASP,
     views: str | Sequence[str] = ("xy", "xz", "yz"),
-    ax: plt.Axes | Sequence[plt.Axes] | None = None,
+    ax: Axes | Sequence[Axes] | None = None,
     figsize: tuple[float, float] | None = None,
     radii: float = 0.7,
     **kwargs,
-) -> plt.Axes | list[plt.Axes]:
+) -> Axes | list[Axes]:
     """Plot the crystal structure in one or more static projections."""
 
     if isinstance(views, str):
@@ -61,7 +62,7 @@ def plot_structure(
             )
             axes = list(axes[0])
 
-    elif isinstance(ax, plt.Axes):
+    elif isinstance(ax, Axes):
         if len(views) != 1:
             raise ValueError("A single Axes can only be used with one view.")
         axes = [ax]
@@ -90,7 +91,7 @@ def plot_structure(
     if len(axes) > 1:
         _equalize_structure_scale(axes)
 
-    axes[0].figure.tight_layout()
+    axes[0].get_figure(root=True).tight_layout()
 
     if len(axes) == 1:
         return axes[0]
@@ -99,7 +100,7 @@ def plot_structure(
 
 
 def _equalize_structure_scale(
-    axes: Sequence[plt.Axes],
+    axes: Sequence[Axes],
 ) -> None:
     """Use the same physical scale for all structure projections."""
 

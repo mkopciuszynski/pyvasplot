@@ -4,6 +4,7 @@ from collections.abc import Sequence
 
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.axes import Axes
 
 from pyvasplot.analysis.projections import (
     generate_procar_bands,
@@ -25,9 +26,9 @@ def plot_procar_bands(
     e_max: float = 1.0,
     min_val: float = 0.01,
     norm_val: float = 0.1,
-    ax: plt.Axes | None = None,
+    ax: Axes | None = None,
     **kwargs,
-) -> plt.Axes:
+) -> Axes:
     """Plot projected band structure using PROCAR weights."""
     kx, energy, projection = generate_procar_bands(
         dft,
@@ -94,9 +95,9 @@ def plot_procar_map(
     lorentz_width: float = 0.04,
     k_interpolation_factor: int = 2,
     cmap: str = "inferno",
-    ax: plt.Axes | None = None,
+    ax: Axes | None = None,
     **kwargs,
-) -> plt.Axes:
+) -> Axes:
     """Create an ARPES-like map from PROCAR projections.
 
     ``k_interpolation_factor`` sets the number of subdivisions per original
@@ -168,9 +169,9 @@ def plot_procar_scatter(
     norm_val: float = 0.5,
     lorentz_width: float = 0.04,
     k_interpolation_factor: int = 1,
-    ax: plt.Axes | None = None,
+    ax: Axes | None = None,
     **kwargs,
-) -> plt.Axes:
+) -> Axes:
     """Create a scatter-style ARPES map from PROCAR projections.
 
     ``k_interpolation_factor`` sets the number of subdivisions per original
@@ -236,9 +237,9 @@ def plot_procar_kxky(
     kx_interpolation_factor: int = 1,
     ky_interpolation_factor: int = 1,
     cmap: str = "inferno",
-    ax: plt.Axes | None = None,
+    ax: Axes | None = None,
     **kwargs,
-) -> plt.Axes:
+) -> Axes:
     """Create a KXKY spectral map from PROCAR projections.
 
     ``e_cut_width`` sets the sampled energy range to

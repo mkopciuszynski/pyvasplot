@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.axes import Axes
 
 from pyvasplot.analysis.bands import _shifted_energy, generate_line_bands
 from pyvasplot.analysis.kpath import generate_kpath_bands
@@ -19,10 +20,10 @@ def plot_bands(
     k_labels: bool = True,
     e_min: float = -3.0,
     e_max: float = 1.0,
-    ax: plt.Axes | None = None,
+    ax: Axes | None = None,
     attr: str = "k-",
     **kwargs,
-) -> plt.Axes:
+) -> Axes:
     """Plot band energies.
 
     Path calculations use the actual reciprocal-space k-path.

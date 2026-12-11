@@ -163,7 +163,7 @@ class PyVASP:
 
     @property
     def structure(self) -> IStructure:
-        if self._data is None:
+        if self._data is None or self._data.structure is None:
             raise RuntimeError("Structure has not been loaded.")
         return self._data.structure
 
@@ -202,7 +202,10 @@ class PyVASP:
     @property
     def nions(self) -> int:
         """Number of ions represented in the loaded projection data."""
-        return self.procar.nions
+        nions = self.procar.nions
+        if nions is None:
+            raise RuntimeError("Number of ions is unavailable in the loaded PROCAR data.")
+        return nions
 
     @property
     def num_kpts(self) -> int:

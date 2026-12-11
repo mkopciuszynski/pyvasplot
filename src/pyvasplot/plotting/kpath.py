@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.axes import Axes
 from numpy.typing import NDArray
 
 from pyvasplot.pyvasp import PyVASP
@@ -9,11 +10,11 @@ from pyvasplot.pyvasp import PyVASP
 
 def plot_kpath(
     dft: PyVASP,
-    ax: plt.Axes | None = None,
+    ax: Axes | None = None,
     k_limit: float | None = 3.0,
     path_kwargs: dict | None = None,
     **kwargs,
-) -> plt.Axes:
+) -> Axes:
     """Plot the k-point path in reciprocal space.
 
     Parameters
@@ -78,7 +79,11 @@ def generate_labels(
 
     x_labels_pos = list(np.append(kx[::num_kpts], kx[-1]))
 
-    labels = list(dft.kpoints.labels)
+    kpoint_labels = dft.kpoints.labels
+    if kpoint_labels is None:
+        return x_labels_pos, []
+
+    labels = list(kpoint_labels)
     labels = [labels[0]] + labels[1::2]
     labels = _convert_to_tex(labels)
 
