@@ -49,7 +49,7 @@ class CalculationType(StrEnum):
         }
 
 
-def infer_calculation_type(path: str | Path) -> CalculationType | None:
+def _infer_calculation_type(path: str | Path) -> CalculationType | None:
     path = Path(path)
 
     parts = {part.upper() for part in path.parts}

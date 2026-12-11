@@ -7,40 +7,49 @@ from numpy.typing import NDArray
 from pymatgen.electronic_structure.core import Spin
 
 from pyvasplot.data import KXKYData, VASPData
-from pyvasplot.types import CalculationType, infer_calculation_type
+from pyvasplot.types import CalculationType, _infer_calculation_type
 
 
 class PyVASP:
     def __init__(
         self,
         path: str | Path,
-        name: str | None = None,
+        sub_path: str | None = None,
         calculation_type: CalculationType | str | None = None,
-        sub_path: str | Path | None = None,
+        name: str | None = None,
         local_dir: str | Path = "dft_local",
     ) -> None:
-        self.path = Path(path)
-        self.sub_path = Path(sub_path) if sub_path is not None else None
+        """Initialize a PyVASP instance.
 
-        self.name = name or _generate_name(
-            str(path),
-            str(sub_path) if sub_path is not None else None,
-        )
+        Args:
+            path: Path to the VASP calculation directory.
+            sub_path: Optional subdirectory relative to ``path``.
+            calculation_type: VASP calculation type, as a value or enum.
+            name: Optional display name for the calculation.
+            local_dir: Directory used for local data and cache files.
+        """
+
+        self.path = Path(path)
+        self.sub_path = sub_path
+
+        self.name = name or _generate_name(str(path), sub_path)
 
         if calculation_type is None:
-            calculation_type = infer_calculation_type(self.sub_path or self.path)
+            calculation_type = _infer_calculation_type(self.sub_path or self.path)
 
-        self.calculation_type = (
-            CalculationType(calculation_type) if calculation_type is not None else None
-        )
+        try:
+            self.calculation_type = CalculationType(calculation_type)
+        except (TypeError, ValueError):
+            raise ValueError(f"Unsupported calculation type: {calculation_type!r}") from None
 
         self.local_dir = Path(local_dir)
         self.local_dir.mkdir(parents=True, exist_ok=True)
 
+        # private attributes
         self._data = VASPData()
-        self._eshift = 0.0
+        self._eshift: float = 0.0
         self._efermi: float | None = None
-        self._selected_ky = 0
+        self._selected_ky: int = 0
 
     def load(
         self,
@@ -49,11 +58,6 @@ class PyVASP:
         show_progress: bool = False,
     ) -> None:
         """Load data, optionally skipping OUTCAR on fresh loads; cache hits are unchanged."""
-        if self.calculation_type is None:
-            raise ValueError(
-                "Could not determine the calculation type. "
-                "Please provide calculation_type explicitly."
-            )
 
         from pyvasplot.io.loader import load
 
