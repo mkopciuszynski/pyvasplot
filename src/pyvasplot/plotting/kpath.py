@@ -10,9 +10,8 @@ from pyvasplot.pyvasp import PyVASP
 def plot_kpath(
     dft: PyVASP,
     ax: plt.Axes | None = None,
-    inv_space_size: int = 3,
-    attr: str = "-b",
-    axis_limit: float = 2.0,
+    k_limit: float | None = 3.0,
+    path_kwargs: dict | None = None,
     **kwargs,
 ) -> plt.Axes:
     """Plot the k-point path in reciprocal space.
@@ -23,40 +22,49 @@ def plot_kpath(
         Loaded PyVASP calculation.
     ax
         Matplotlib axes. If None, new axes are created.
-    inv_space_size
-        Number of reciprocal lattice translations to display.
-    attr
-        Matplotlib line style for the k-path.
-    axis_limit
-        Symmetric axis limit in reciprocal-space units. If None, it is
-        determined automatically from the plotted points.
+    k_limit
+        Symmetric axis limit in reciprocal-space units. If None or
+        nonpositive, it is determined automatically from the plotted points.
+    path_kwargs
+        Additional arguments passed to ``ax.plot`` for the k-path line.
     **kwargs
-        Additional arguments passed to ``ax.plot``.
+        Additional arguments passed to ``ax.scatter``. The default marker
+        size is 3 and the default color is red; these can be overridden.
     """
     kpts = np.asarray(dft.kpoints.kpts)
 
     reciprocal_lattice = dft.structure.lattice.reciprocal_lattice.matrix
     kpts_cart = np.dot(kpts, reciprocal_lattice)
 
+    plot_limit = k_limit
+    if plot_limit is None or plot_limit <= 0:
+        plot_limit = float(np.max(np.abs(kpts_cart[:, :2]), initial=0.0))
+
     if ax is None:
         _, ax = plt.subplots(figsize=(3, 3))
 
+    if path_kwargs is None:
+        path_kwargs = {"color": "blue"}
+
     reciprocal_x, reciprocal_y = _reciprocal_lattice_points(
         reciprocal_lattice,
-        inv_space_size,
+        plot_limit,
     )
 
-    ax.plot(reciprocal_x, reciprocal_y, "ok")
-    ax.plot(0, 0, "or")
-    ax.plot(kpts_cart[:, 0], kpts_cart[:, 1], attr, **kwargs)
+    ax.plot(kpts_cart[:, 0], kpts_cart[:, 1], **path_kwargs)
 
-    if axis_limit > 0:
-        ax.set_xlim(-axis_limit, axis_limit)
-        ax.set_ylim(-axis_limit, axis_limit)
+    kwargs.setdefault("s", 3)
+    if "color" not in kwargs and "c" not in kwargs:
+        kwargs["color"] = "r"
+    ax.scatter(reciprocal_x, reciprocal_y, **kwargs)
+
+    if k_limit is not None and k_limit > 0:
+        ax.set_xlim(-k_limit, k_limit)
+        ax.set_ylim(-k_limit, k_limit)
 
     ax.set_aspect("equal", "box")
-    ax.set_xlabel(r"$k_x$ (1/A)")
-    ax.set_ylabel(r"$k_y$ (1/A)")
+    ax.set_xlabel(r"$k_x$ (1/Å)")
+    ax.set_ylabel(r"$k_y$ (1/Å)")
 
     return ax
 
@@ -89,18 +97,18 @@ def _convert_to_tex(labels: list[str]) -> list[str]:
 
 def _reciprocal_lattice_points(
     reciprocal_lattice: NDArray,
-    inv_space_size: int,
+    k_limit: float,
 ) -> tuple[NDArray, NDArray]:
-    """Generate reciprocal lattice translation points."""
-    size = inv_space_size * 2 + 1
-    x = np.zeros(size**2)
-    y = np.zeros(size**2)
-    ind = 0
+    """Generate reciprocal lattice points within a square plot limit."""
+    projected_lattice = reciprocal_lattice[:2, :2]
+    inverse_lattice = np.linalg.inv(projected_lattice)
+    index_limit = int(
+        np.ceil(k_limit * np.max(np.sum(np.abs(inverse_lattice), axis=0)))
+    )
 
-    for i in range(-inv_space_size, inv_space_size + 1):
-        for j in range(-inv_space_size, inv_space_size + 1):
-            x[ind] = reciprocal_lattice[0, 0] * i + reciprocal_lattice[1, 0] * j
-            y[ind] = reciprocal_lattice[0, 1] * i + reciprocal_lattice[1, 1] * j
-            ind += 1
+    indices = np.arange(-index_limit, index_limit + 1)
+    i, j = np.meshgrid(indices, indices, indexing="ij")
+    points = np.column_stack((i.ravel(), j.ravel())) @ projected_lattice
+    in_view = np.all(np.abs(points) <= k_limit, axis=1)
 
-    return x, y
+    return points[in_view, 0], points[in_view, 1]

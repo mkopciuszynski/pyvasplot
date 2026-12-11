@@ -8,7 +8,8 @@ import numpy as np
 
 from pyvasplot import PyVASP
 from pyvasplot.analysis.kpath import generate_kpath_bands
-from pyvasplot.plotting import plot_bands, plot_procar_bands
+from pyvasplot.plotting import plot_bands, plot_kpath, plot_procar_bands
+from pyvasplot.plotting.kpath import _reciprocal_lattice_points
 from pyvasplot.plotting.projections import plot_procar_kxky, plot_procar_map
 from pyvasplot.plotting.structure import plot_structure
 
@@ -43,6 +44,49 @@ class TestPlot(unittest.TestCase):
         self.assertEqual(len(axes), 3)
 
         axes[0].figure.clf()
+
+    def test_plot_kpath_scatter_defaults_can_be_overridden(self):
+        ax = plot_kpath(self.dft)
+        default_markers = ax.collections[0]
+        self.assertEqual(default_markers.get_sizes()[0], 3)
+        np.testing.assert_allclose(
+            default_markers.get_facecolors()[0],
+            (1.0, 0.0, 0.0, 1.0),
+        )
+
+        ax = plot_kpath(self.dft, s=12, c="blue")
+        custom_markers = ax.collections[0]
+        self.assertEqual(custom_markers.get_sizes()[0], 12)
+        np.testing.assert_allclose(
+            custom_markers.get_facecolors()[0],
+            (0.0, 0.0, 1.0, 1.0),
+        )
+
+    def test_plot_kpath_line_settings_are_independent(self):
+        ax = plot_kpath(
+            self.dft,
+            path_kwargs={
+                "color": "black",
+                "linestyle": "--",
+                "linewidth": 2.5,
+            },
+        )
+
+        path_line = ax.lines[0]
+        self.assertEqual(path_line.get_linestyle(), "--")
+        self.assertEqual(path_line.get_color(), "black")
+        self.assertEqual(path_line.get_linewidth(), 2.5)
+
+    def test_plot_kpath_lattice_points_use_axis_limit(self):
+        x, y = _reciprocal_lattice_points(
+            np.diag([0.5, 0.5, 1.0]),
+            k_limit=1.0,
+        )
+
+        self.assertEqual(len(x), 25)
+        self.assertEqual(len(y), 25)
+        self.assertLessEqual(np.max(np.abs(x)), 1.0)
+        self.assertLessEqual(np.max(np.abs(y)), 1.0)
 
     def test_plot_bands_contains_all_bands(self):
         """The plot should contain one line for every band."""
