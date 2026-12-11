@@ -1,7 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import dill
 import numpy as np
@@ -296,7 +296,12 @@ class TestPyVASP(unittest.TestCase):
             patch("pyvasplot.io.loader.DataSource") as data_source,
             patch(
                 "pyvasplot.io.loader._load_calculation",
-                return_value=VASPData(),
+                return_value=VASPData(
+                    procar=Mock(),
+                    kpoints=Mock(),
+                    outcar=None,
+                    structure=Mock(),
+                ),
             ) as load_calculation,
             self.assertWarnsRegex(UserWarning, "Rebuilding the cache"),
         ):
@@ -322,7 +327,12 @@ class TestPyVASP(unittest.TestCase):
             patch("pyvasplot.io.loader.DataSource") as data_source,
             patch(
                 "pyvasplot.io.loader._load_calculation",
-                return_value=VASPData(),
+                return_value=VASPData(
+                    procar=Mock(),
+                    kpoints=Mock(),
+                    outcar=None,
+                    structure=Mock(),
+                ),
             ) as load_calculation,
         ):
             data_source.return_value.__enter__.return_value = self.tmp_dir
@@ -338,11 +348,32 @@ class TestPyVASP(unittest.TestCase):
     def test_calculation_loaders_receive_ignore_outcar(self):
         path = self.tmp_dir
         with (
-            patch("pyvasplot.io.loader.load_bs", return_value=VASPData()) as load_bs,
-            patch("pyvasplot.io.loader.load_hse", return_value=VASPData()) as load_hse,
+            patch(
+                "pyvasplot.io.loader.load_bs",
+                return_value=VASPData(
+                    procar=Mock(),
+                    kpoints=Mock(),
+                    outcar=None,
+                    structure=Mock(),
+                ),
+            ) as load_bs,
+            patch(
+                "pyvasplot.io.loader.load_hse",
+                return_value=VASPData(
+                    procar=Mock(),
+                    kpoints=Mock(),
+                    outcar=None,
+                    structure=Mock(),
+                ),
+            ) as load_hse,
             patch(
                 "pyvasplot.io.loader.load_kxky",
-                return_value=VASPData(),
+                return_value=VASPData(
+                    procar=Mock(),
+                    kpoints=Mock(),
+                    outcar=None,
+                    structure=Mock(),
+                ),
             ) as load_kxky,
         ):
             _load_calculation(path, CalculationType.BS, ignore_outcar=True)
@@ -368,7 +399,15 @@ class TestPyVASP(unittest.TestCase):
     def test_ignore_outcar_does_not_change_cache_hits(self):
         cache_path = self.tmp_dir / "cached.pkl"
         with cache_path.open("wb") as file:
-            dill.dump(VASPData(outcar="cached OUTCAR"), file)
+            dill.dump(
+                VASPData(
+                    procar=Mock(),
+                    kpoints=Mock(),
+                    outcar="cached OUTCAR",
+                    structure=Mock(),
+                ),
+                file,
+            )
 
         with patch("pyvasplot.io.loader.DataSource") as data_source:
             data = load(
@@ -414,6 +453,21 @@ class TestPyVASP(unittest.TestCase):
 
         with self.assertRaises((FileNotFoundError, ValueError)):
             dft.load(reload=True)
+
+    def test_required_data_properties_require_loaded_data(self):
+        dft = PyVASP(
+            self.test_data_dir,
+            calculation_type="BS_KPATH",
+            local_dir=self.cache_dir,
+        )
+
+        with self.assertRaisesRegex(RuntimeError, "PROCAR data has not been loaded"):
+            _ = dft.procar_data
+        with self.assertRaisesRegex(RuntimeError, "KPOINTS data has not been loaded"):
+            _ = dft.kpoints
+        with self.assertRaisesRegex(RuntimeError, "Structure has not been loaded"):
+            _ = dft.structure
+        self.assertIsNone(dft.outcar)
 
     def test_invalid_zip_subpath(self):
         """An invalid calculation path inside a ZIP should fail."""

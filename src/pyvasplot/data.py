@@ -9,8 +9,8 @@ from pymatgen.io.vasp.outputs import Outcar, Procar
 class KXKYSlice:
     ky: int
     procar: Procar
-    outcar: Outcar | None
     kpoints: Kpoints
+    outcar: Outcar | None
 
 
 @dataclass
@@ -24,11 +24,14 @@ class KXKYData:
 
 @dataclass
 class VASPData:
-    """Container for data loaded from a VASP calculation."""
+    """Container for loaded VASP data.
 
-    procar: Procar | None = None
-    outcar: Outcar | None = None
-    kpoints: Kpoints | None = None
-    structure: IStructure | None = None
+    For KXKY calculations, ``procar`` and ``kpoints`` refer to the first slice.
+    """
+
+    procar: Procar
+    kpoints: Kpoints
+    outcar: Outcar | None
+    structure: IStructure | None
 
     kxky: KXKYData | None = None

@@ -31,9 +31,6 @@ def plot_structure(
 ) -> plt.Axes | list[plt.Axes]:
     """Plot the crystal structure in one or more static projections."""
 
-    if dft.structure is None:
-        raise RuntimeError("Structure has not been loaded.")
-
     if isinstance(views, str):
         views = (views,)
 

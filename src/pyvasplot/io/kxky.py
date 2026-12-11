@@ -74,6 +74,9 @@ def load_kxky(
     structure = IStructure.from_file(path / "CONTCAR")
 
     return VASPData(
+        procar=slices[0].procar,
+        kpoints=slices[0].kpoints,
+        outcar=None,
         structure=structure,
         kxky=KXKYData(slices=slices),
     )

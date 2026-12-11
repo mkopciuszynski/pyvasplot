@@ -72,9 +72,9 @@ class TestLoadKxky(unittest.TestCase):
                 [call(path / "PROCAR.1"), call(path / "PROCAR.2")]
             )
             outcar_parser.assert_not_called()
-            self.assertIsNone(data.procar)
+            self.assertIs(data.procar, procar_objects[0])
             self.assertIsNone(data.outcar)
-            self.assertIsNone(data.kpoints)
+            self.assertIs(data.kpoints, kpoints_objects[0])
             self.assertEqual(len(data.kxky.slices), 2)
             self.assertTrue(
                 all(slice_data.outcar is None for slice_data in data.kxky.slices)

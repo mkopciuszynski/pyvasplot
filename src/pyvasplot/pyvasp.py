@@ -4,7 +4,10 @@ from pathlib import Path
 
 import numpy as np
 from numpy.typing import NDArray
+from pymatgen.core.structure import IStructure
 from pymatgen.electronic_structure.core import Spin
+from pymatgen.io.vasp import Kpoints
+from pymatgen.io.vasp.outputs import Outcar, Procar
 
 from pyvasplot.data import KXKYData, VASPData
 from pyvasplot.types import CalculationType, _infer_calculation_type
@@ -46,7 +49,7 @@ class PyVASP:
         self.local_dir.mkdir(parents=True, exist_ok=True)
 
         # private attributes
-        self._data = VASPData()
+        self._data: VASPData | None = None
         self._eshift: float = 0.0
         self._efermi: float | None = None
         self._selected_ky: int = 0
@@ -134,32 +137,39 @@ class PyVASP:
         self._eshift = value
 
     @property
-    def procar(self):
+    def procar(self) -> Procar:
+        if self._data is None:
+            raise RuntimeError("PROCAR data has not been loaded.")
         if self._data.kxky is not None:
             return self._data.kxky.slices[self._selected_ky].procar
         return self._data.procar
 
     @property
-    def outcar(self):
+    def outcar(self) -> Outcar | None:
+        """OUTCAR for the current calculation or slice, when available."""
+        if self._data is None:
+            return None
         if self._data.kxky is not None:
             return self._data.kxky.slices[self._selected_ky].outcar
         return self._data.outcar
 
     @property
-    def kpoints(self):
+    def kpoints(self) -> Kpoints:
+        if self._data is None:
+            raise RuntimeError("KPOINTS data has not been loaded.")
         if self._data.kxky is not None:
             return self._data.kxky.slices[self._selected_ky].kpoints
         return self._data.kpoints
 
     @property
-    def structure(self):
-        if self._data.structure is None:
+    def structure(self) -> IStructure:
+        if self._data is None:
             raise RuntimeError("Structure has not been loaded.")
         return self._data.structure
 
     @property
     def kxky(self) -> KXKYData | None:
-        return self._data.kxky
+        return self._data.kxky if self._data is not None else None
 
     @property
     def eigenvalues(self):
