@@ -190,6 +190,42 @@ class TestGenerateProcarKxkyMap(unittest.TestCase):
 
         self.assertEqual(dft.selected_ky, 0)
 
+    def test_requires_identical_kx_coordinates_for_each_ky_slice(self):
+        dft = Mock()
+        dft.kxky = Mock()
+        dft.selected_ky = 1
+        dft.nky = 2
+        dft.kynorm = 1.0
+        dft.procar.orbitals = ["s"]
+
+        kx = np.array([0.0, 1.0])
+        shifted_kx = np.array([0.0, 1.1])
+        bands = np.zeros((2, 1))
+        procar_data = np.zeros((2, 1, 1, 1))
+
+        with (
+            patch(
+                "pyvasplot.analysis.projections._prepare_projection_data",
+                side_effect=[
+                    (kx, bands, procar_data),
+                    (shifted_kx, bands, procar_data),
+                ],
+            ) as prepare_data,
+            patch("pyvasplot.analysis.projections._project_procar"),
+            patch(
+                "pyvasplot.analysis.projections._make_energy_map",
+                return_value=np.zeros((2, 10)),
+            ),
+            self.assertRaisesRegex(
+                ValueError,
+                "kx coordinates must be identical across ky slices",
+            ),
+        ):
+            generate_procar_kxky_map(dft, ek_size=10)
+
+        self.assertEqual(prepare_data.call_count, 2)
+        self.assertEqual(dft.selected_ky, 1)
+
     def test_returns_map_and_coordinates_and_restores_selected_ky(self):
         dft = Mock()
         dft.kxky = Mock()

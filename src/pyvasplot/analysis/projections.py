@@ -214,7 +214,11 @@ def generate_procar_kxky_map(
     of subdivisions per original interval on their respective axes. A value
     of 1 keeps the original sampling on that axis. ``kx_mirror`` and
     ``ky_mirror`` independently mirror the map across their zero axes; both
-    default to ``True``.
+    default to ``True``. The sampled map is interpolated separately along
+    ``kx`` and ``ky``; this separable interpolation does not inherently favor
+    either axis. The input slices must share the same ``kx`` coordinates, and
+    their ``ky`` coordinates are assumed to be uniformly spaced from zero to
+    ``ky_norm`` (or ``dft.kynorm``).
     """
     if dft.kxky is None:
         raise RuntimeError("KXKY data has not been loaded.")
@@ -244,21 +248,28 @@ def generate_procar_kxky_map(
         raise ValueError("n_ky must be at least 2.")
 
     try:
-        dft.selected_ky = 0
-        kx, _, _ = _prepare_projection_data(
-            dft,
-            k_norm=kx_norm,
-        )
-        map_kxky = np.zeros((len(kx), n_ky))
+        kx_grid = None
+        map_kxky = None
         e_min = e_cut - e_cut_width * 5
         e_max = e_cut + e_cut_width * 5
 
         for ky in range(n_ky):
             dft.selected_ky = ky
-            kx, bands, procar_data = _prepare_projection_data(
+            kx_slice, bands, procar_data = _prepare_projection_data(
                 dft,
                 k_norm=kx_norm,
             )
+            if kx_grid is None:
+                kx_grid = kx_slice
+                map_kxky = np.zeros((len(kx_grid), n_ky))
+            elif kx_slice.shape != kx_grid.shape or not np.allclose(
+                kx_slice,
+                kx_grid,
+            ):
+                raise ValueError(
+                    "kx coordinates must be identical across ky slices."
+                )
+
             projection = _project_procar(
                 procar_data,
                 _get_procar_orbitals(dft),
@@ -267,7 +278,7 @@ def generate_procar_kxky_map(
             )
             procar_map = _make_energy_map(
                 dft,
-                kx,
+                kx_slice,
                 bands,
                 projection,
                 e_min,
@@ -278,6 +289,7 @@ def generate_procar_kxky_map(
 
             center = ek_size // 2
             half_width = max(1, int(ek_size * 0.05))
+            assert map_kxky is not None
             map_kxky[:, ky] = procar_map[
                 :,
                 center - half_width : center + half_width,
@@ -286,13 +298,15 @@ def generate_procar_kxky_map(
     finally:
         dft.selected_ky = original_ky
 
+    assert kx_grid is not None and map_kxky is not None
+
     kx_interp = np.linspace(
-        kx.min(),
-        kx.max(),
-        (len(kx) - 1) * kx_interpolation_factor + 1,
+        kx_grid.min(),
+        kx_grid.max(),
+        (len(kx_grid) - 1) * kx_interpolation_factor + 1,
     )
     map_kxky_interp = _interpolate_map(
-        kx,
+        kx_grid,
         map_kxky,
         kx_interp,
     )
