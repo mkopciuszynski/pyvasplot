@@ -178,6 +178,7 @@ class TestPlot(unittest.TestCase):
             ax.get_ylim(),
             (-50, 50),
         )
+        self.assertEqual(ax.get_ylabel(), r"$E - E_F$ (eV)")
 
     def test_plot_procar_bands_accepts_none_or_empty_selection(self):
         """Default or empty ion/orbital selections should mean all entries."""
@@ -277,6 +278,29 @@ class TestPlot(unittest.TestCase):
             image.get_extent(),
             (-0.5, 1.5, -2.5, 2.5),
         )
+
+    def test_plot_procar_kxky_labels_follow_normalization(self):
+        kx = np.array([0.0, 1.0])
+        ky = np.array([0.0, 1.0])
+        data = np.ones((len(kx), len(ky)))
+
+        with patch(
+            "pyvasplot.plotting.projections.generate_procar_kxky_map",
+            return_value=(data, kx, ky),
+        ):
+            ax = plot_procar_kxky(self.dft, kx_norm=1.0, ky_norm=1.0)
+
+        self.assertEqual(ax.get_xlabel(), r"$k_x$")
+        self.assertEqual(ax.get_ylabel(), r"$k_y$")
+
+        with patch(
+            "pyvasplot.plotting.projections.generate_procar_kxky_map",
+            return_value=(data, kx, ky),
+        ):
+            ax = plot_procar_kxky(self.dft, ky_norm=1.0)
+
+        self.assertEqual(ax.get_xlabel(), r"$k_x$ (1/Å)")
+        self.assertEqual(ax.get_ylabel(), r"$k_y$")
 
 
 if __name__ == "__main__":

@@ -11,6 +11,11 @@ from pyvasplot.analysis.projections import (
     generate_procar_kxky_map,
     generate_procar_map,
 )
+from pyvasplot.plotting._labels import (
+    ENERGY_LABEL,
+    K_LABEL,
+    k_component_label,
+)
 from pyvasplot.pyvasp import PyVASP
 
 
@@ -74,8 +79,8 @@ def plot_procar_bands(
             **kwargs,
         )
 
-    ax.set_xlabel(r"$k$")
-    ax.set_ylabel(r"$E - E_F$ (eV)")
+    ax.set_xlabel(K_LABEL)
+    ax.set_ylabel(ENERGY_LABEL)
     ax.set_ylim(e_min, e_max)
 
     return ax
@@ -148,8 +153,8 @@ def plot_procar_map(
             **kwargs,
         )
 
-    ax.set_xlabel(r"$k$")
-    ax.set_ylabel(r"$E - E_F$ (eV)")
+    ax.set_xlabel(K_LABEL)
+    ax.set_ylabel(ENERGY_LABEL)
 
     return ax
 
@@ -216,8 +221,8 @@ def plot_procar_scatter(
             **kwargs,
         )
 
-    ax.set_xlabel(r"$k$")
-    ax.set_ylabel(r"$E - E_F$ (eV)")
+    ax.set_xlabel(K_LABEL)
+    ax.set_ylabel(ENERGY_LABEL)
 
     return ax
 
@@ -307,7 +312,7 @@ def plot_procar_kxky(
             **kwargs,
         )
 
-    ax.set_xlabel(r"$k_x$" if kx_norm is not None else r"$k_x$ (1/A)")
-    ax.set_ylabel(r"$k_y$" if ky_norm is not None else r"$k_y$ (1/A)")
+    ax.set_xlabel(k_component_label("x", normalized=kx_norm is not None))
+    ax.set_ylabel(k_component_label("y", normalized=ky_norm is not None))
 
     return ax

@@ -5,6 +5,7 @@ import numpy as np
 from matplotlib.axes import Axes
 from numpy.typing import NDArray
 
+from pyvasplot.plotting._labels import k_component_label
 from pyvasplot.pyvasp import PyVASP
 
 
@@ -42,7 +43,7 @@ def plot_kpath(
         plot_limit = float(np.max(np.abs(kpts_cart[:, :2]), initial=0.0))
 
     if ax is None:
-        _, ax = plt.subplots(figsize=(3, 3))
+        _, ax = plt.subplots(figsize=(3.5, 3.5))
 
     if path_kwargs is None:
         path_kwargs = {"color": "blue"}
@@ -64,8 +65,8 @@ def plot_kpath(
         ax.set_ylim(-k_limit, k_limit)
 
     ax.set_aspect("equal", "box")
-    ax.set_xlabel(r"$k_x$ (1/Å)")
-    ax.set_ylabel(r"$k_y$ (1/Å)")
+    ax.set_xlabel(k_component_label("x", normalized=False))
+    ax.set_ylabel(k_component_label("y", normalized=False))
 
     return ax
 

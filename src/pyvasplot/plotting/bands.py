@@ -6,6 +6,7 @@ from matplotlib.axes import Axes
 
 from pyvasplot.analysis.bands import _shifted_energy, generate_line_bands
 from pyvasplot.analysis.kpath import generate_kpath_bands
+from pyvasplot.plotting._labels import ENERGY_LABEL, K_LABEL
 from pyvasplot.plotting.kpath import generate_labels
 from pyvasplot.pyvasp import PyVASP
 
@@ -80,7 +81,7 @@ def plot_bands(
     kwargs.setdefault("linestyle", "-")
 
     if ax is None:
-        _, ax = plt.subplots()
+        _, ax = plt.subplots(figsize=(4.5, 3))
 
     energy = _shifted_energy(dft, bands)
     ax.plot(k_start + kx, energy, **kwargs)
@@ -88,8 +89,8 @@ def plot_bands(
     if k_mirror:
         ax.plot(k_start - kx, energy, **kwargs)
 
-    # ax.set_xlabel(r"$k$")
-    ax.set_ylabel(r"$E - E_F$ (eV)")
+    ax.set_xlabel(K_LABEL)
+    ax.set_ylabel(ENERGY_LABEL)
     ax.set_ylim(e_min, e_max)
 
     if k_labels:
