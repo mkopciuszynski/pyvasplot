@@ -8,7 +8,7 @@ from numpy.typing import NDArray
 from scipy.interpolate import CubicSpline
 
 from pyvasplot.analysis.bands import (
-    _shifted_energy,
+    _shifted_bands,
     generate_line_bands,
 )
 from pyvasplot.analysis.kpath import generate_kpath_bands
@@ -17,15 +17,15 @@ from pyvasplot.pyvasp import PyVASP
 __all__ = [
     "generate_procar_bands",
     "generate_procar_kxky_map",
-    "generate_procar_map",
-    "get_procar_orbitals",
-    "interpolate_map",
+    "generate_procar_band_map",
+    "_interpolate_map",
     "make_energy_map",
     "mirror_kxky_map",
-    "orbital_indices_for",
+    "_orbital_indices_for",
     "prepare_projection_data",
     "project_procar",
 ]
+
 
 
 def prepare_projection_data(
@@ -65,19 +65,6 @@ def prepare_projection_data(
     return kx, bands, procar_data
 
 
-def get_procar_orbitals(dft: PyVASP) -> Sequence[str]:
-    """Return orbital names for the currently selected PROCAR data."""
-    procar = dft.procar
-    if procar is None:
-        raise RuntimeError("PROCAR data has not been loaded.")
-
-    orbitals = procar.orbitals
-    if orbitals is None:
-        raise RuntimeError("PROCAR orbital data has not been loaded.")
-
-    return orbitals
-
-
 def project_procar(
     procar_data: NDArray,
     orbitals: Sequence[str],
@@ -95,7 +82,7 @@ def project_procar(
         if not selected_ions:
             selected_ions = list(range(procar_data.shape[2]))
 
-    orbital_indices = orbital_indices_for(orbitals, selected_orbitals)
+    orbital_indices = _orbital_indices_for(orbitals, selected_orbitals)
     data = np.sum(
         procar_data[:, :, :, orbital_indices],
         axis=3,
@@ -112,10 +99,10 @@ def project_procar(
 def _lorentz(
     energy_vec: NDArray,
     energy: float,
-    lorentz_width: float,
+    width: float,
 ) -> NDArray:
     """Evaluate a Lorentzian centered at ``energy``."""
-    return 1 / (1 + ((energy_vec - energy) / lorentz_width) ** 2)
+    return 1 / (1 + ((energy_vec - energy) / width) ** 2)
 
 
 def make_energy_map(
@@ -129,9 +116,10 @@ def make_energy_map(
     lorentz_width: float,
 ) -> NDArray:
     """Convert discrete bands into a Lorentzian-broadened map."""
+
     energy_vec = np.linspace(e_min, e_max, e_size)
     result = np.zeros((len(kx), e_size))
-    shifted_bands = _shifted_energy(dft, bands)
+    shifted_bands = _shifted_bands(dft, bands)
 
     for ik in range(len(kx)):
         for ib in range(dft.nbands):
@@ -147,7 +135,7 @@ def make_energy_map(
     return result
 
 
-def interpolate_map(
+def _interpolate_map(
     kx: NDArray,
     data: NDArray,
     kx_interp: NDArray,
@@ -162,7 +150,7 @@ def interpolate_map(
     return result
 
 
-def orbital_indices_for(
+def _orbital_indices_for(
     orbitals: Sequence[str],
     selection: str | Sequence[str] | None,
 ) -> tuple[int, ...]:
@@ -207,16 +195,16 @@ def generate_procar_bands(
     )
     projection = project_procar(
         procar_data,
-        get_procar_orbitals(dft),
+        dft.procar_orbitals,
         ions,
         orbitals,
     )
-    energy = _shifted_energy(dft, bands)
+    energy = _shifted_bands(dft, bands)
 
     return kx, energy, projection
 
 
-def generate_procar_map(
+def generate_procar_band_map(
     dft: PyVASP,
     ions: int | Sequence[int] | np.ndarray | None = None,
     orbitals: str | Sequence[str] | None = None,
@@ -250,7 +238,7 @@ def generate_procar_map(
     )
     projection = project_procar(
         procar_data,
-        get_procar_orbitals(dft),
+        dft.procar_orbitals,
         ions,
         orbitals,
     )
@@ -269,7 +257,7 @@ def generate_procar_map(
         kx.max(),
         (len(kx) - 1) * k_interpolation_factor + 1,
     )
-    procar_map_interp = interpolate_map(
+    procar_map_interp = _interpolate_map(
         kx,
         procar_map,
         kx_interp,
@@ -429,7 +417,7 @@ def generate_procar_kxky_map(
 
             projection = project_procar(
                 procar_data,
-                get_procar_orbitals(dft),
+                dft.procar_orbitals,
                 ions,
                 orbitals,
             )
@@ -462,7 +450,7 @@ def generate_procar_kxky_map(
         kx_grid.max(),
         (len(kx_grid) - 1) * kx_interpolation_factor + 1,
     )
-    map_kxky_interp = interpolate_map(
+    map_kxky_interp = _interpolate_map(
         kx_grid,
         map_kxky,
         kx_interp,
@@ -483,7 +471,7 @@ def generate_procar_kxky_map(
             ky[-1],
             (n_ky - 1) * ky_interpolation_factor + 1,
         )
-        map_kxky_interp = interpolate_map(
+        map_kxky_interp = _interpolate_map(
             ky,
             map_kxky_interp.T,
             ky_interp,

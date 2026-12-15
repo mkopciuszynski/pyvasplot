@@ -19,7 +19,7 @@ def generate_line_bands(
     return kx, dft.eigenvalues
 
 
-def _shifted_energy(
+def _shifted_bands(
     dft: PyVASP,
     bands: NDArray,
 ) -> NDArray:

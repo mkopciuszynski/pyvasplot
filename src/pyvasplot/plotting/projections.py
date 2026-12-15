@@ -9,7 +9,7 @@ from matplotlib.axes import Axes
 from pyvasplot.analysis.projections import (
     generate_procar_bands,
     generate_procar_kxky_map,
-    generate_procar_map,
+    generate_procar_band_map,
 )
 from pyvasplot.plotting._labels import (
     ENERGY_LABEL,
@@ -108,7 +108,7 @@ def plot_procar_map(
     ``k_interpolation_factor`` sets the number of subdivisions per original
     k interval; 1 keeps the original k-point sampling.
     """
-    procar_map_interp, kx_interp, _ = generate_procar_map(
+    procar_map_interp, kx_interp, _ = generate_procar_band_map(
         dft,
         ions=ions,
         orbitals=orbitals,
@@ -182,7 +182,7 @@ def plot_procar_scatter(
     ``k_interpolation_factor`` sets the number of subdivisions per original
     k interval; 1 keeps the original k-point sampling.
     """
-    procar_map_interp, kx_interp, energy_vec = generate_procar_map(
+    procar_map_interp, kx_interp, energy_vec = generate_procar_band_map(
         dft,
         ions=ions,
         orbitals=orbitals,

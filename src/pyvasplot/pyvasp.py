@@ -180,6 +180,13 @@ class PyVASP:
         return self.procar.data[Spin.up]
 
     @property
+    def procar_orbitals(self) -> list[str]:
+        orbitals = self.procar.orbitals
+        if orbitals is None:
+            raise RuntimeError("PROCAR orbital data has not been loaded.")
+        return orbitals
+
+    @property
     def efermi(self) -> float | None:
         """Fermi energy, preferring a manually set value over the selected OUTCAR."""
         if self._efermi is not None:

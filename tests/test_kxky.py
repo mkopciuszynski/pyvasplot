@@ -6,7 +6,7 @@ from unittest.mock import Mock, call, patch
 import numpy as np
 
 from pyvasplot.analysis import generate_procar_kxky_map, mirror_kxky_map
-from pyvasplot.analysis.projections import generate_procar_map
+from pyvasplot.analysis.projections import generate_procar_band_map
 from pyvasplot.io.kxky import _sort_indexed_files, load_kxky
 from pyvasplot.pyvasp import PyVASP
 
@@ -385,7 +385,7 @@ class TestGenerateProcarKxkyMap(unittest.TestCase):
                 return_value=procar_map,
             ),
         ):
-            data, kx_coordinates, _ = generate_procar_map(
+            data, kx_coordinates, _ = generate_procar_band_map(
                 dft,
                 ek_size=3,
                 k_interpolation_factor=2,
@@ -403,7 +403,7 @@ class TestGenerateProcarKxkyMap(unittest.TestCase):
                     "k_interpolation_factor must be a positive integer",
                 ),
             ):
-                generate_procar_map(
+                generate_procar_band_map(
                     Mock(),
                     k_interpolation_factor=factor,
                 )

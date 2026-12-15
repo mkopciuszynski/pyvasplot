@@ -11,11 +11,11 @@ from pymatgen.util.typing import Spin
 from pyvasplot import PyVASP
 from pyvasplot.analysis import (
     make_energy_map,
-    orbital_indices_for,
+    _orbital_indices_for,
     prepare_projection_data,
     project_procar,
 )
-from pyvasplot.analysis.bands import _shifted_energy
+from pyvasplot.analysis.bands import _shifted_bands
 
 DATA_DIR = Path(__file__).parent / "data"
 MODEL_DIR = DATA_DIR / "WSb_110_GGA_0012"
@@ -99,6 +99,7 @@ class TestProjections(unittest.TestCase):
         self.assertEqual(
             procar.orbitals, ["s", "py", "pz", "px", "dxy", "dyz", "dz2", "dxz", "dx2"]
         )
+        self.assertEqual(dft.procar_orbitals, EXPECTED_ORBITALS)
         self.assertEqual(procar.nkpoints, 64)
 
         eigenvalues = dft.eigenvalues
@@ -120,7 +121,7 @@ class TestProjections(unittest.TestCase):
         """Verify orbital selection, ion reduction, and energy preparation."""
         orbitals = cast(list[str], self.procar.orbitals)
         self.assertEqual(orbitals, EXPECTED_ORBITALS)
-        self.assertEqual(orbital_indices_for(orbitals, ("px", "py")), (3, 1))
+        self.assertEqual(_orbital_indices_for(orbitals, ("px", "py")), (3, 1))
 
         kx, bands, procar_data = prepare_projection_data(self.dft)
 
@@ -185,7 +186,7 @@ class TestProjections(unittest.TestCase):
         self.assertAlmostEqual(kx[0], 0.0)
         self.assertAlmostEqual(kx[-1], self.dft.knorm)
 
-        shifted_bands = _shifted_energy(self.dft, bands)
+        shifted_bands = _shifted_bands(self.dft, bands)
 
         self.assertAlmostEqual(
             shifted_bands[0, 0], EXPECTED_BAND_ENERGIES[0, 0] - 4.5587, places=4
