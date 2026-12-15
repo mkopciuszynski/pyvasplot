@@ -205,15 +205,15 @@ class TestGenerateProcarKxkyMap(unittest.TestCase):
 
         with (
             patch(
-                "pyvasplot.analysis.projections._prepare_projection_data",
+                "pyvasplot.analysis.projections.prepare_projection_data",
                 side_effect=[
                     (kx, bands, procar_data),
                     (shifted_kx, bands, procar_data),
                 ],
             ) as prepare_data,
-            patch("pyvasplot.analysis.projections._project_procar"),
+            patch("pyvasplot.analysis.projections.project_procar"),
             patch(
-                "pyvasplot.analysis.projections._make_energy_map",
+                "pyvasplot.analysis.projections.make_energy_map",
                 return_value=np.zeros((2, 10)),
             ),
             self.assertRaisesRegex(
@@ -243,12 +243,12 @@ class TestGenerateProcarKxkyMap(unittest.TestCase):
 
         with (
             patch(
-                "pyvasplot.analysis.projections._prepare_projection_data",
+                "pyvasplot.analysis.projections.prepare_projection_data",
                 return_value=(kx, bands, procar_data),
             ),
-            patch("pyvasplot.analysis.projections._project_procar"),
+            patch("pyvasplot.analysis.projections.project_procar"),
             patch(
-                "pyvasplot.analysis.projections._make_energy_map",
+                "pyvasplot.analysis.projections.make_energy_map",
                 side_effect=make_energy_map,
             ),
         ):
@@ -288,12 +288,12 @@ class TestGenerateProcarKxkyMap(unittest.TestCase):
 
         with (
             patch(
-                "pyvasplot.analysis.projections._prepare_projection_data",
+                "pyvasplot.analysis.projections.prepare_projection_data",
                 return_value=(kx, bands, procar_data),
             ),
-            patch("pyvasplot.analysis.projections._project_procar"),
+            patch("pyvasplot.analysis.projections.project_procar"),
             patch(
-                "pyvasplot.analysis.projections._make_energy_map",
+                "pyvasplot.analysis.projections.make_energy_map",
                 side_effect=make_energy_map,
             ),
         ):
@@ -309,12 +309,12 @@ class TestGenerateProcarKxkyMap(unittest.TestCase):
 
         with (
             patch(
-                "pyvasplot.analysis.projections._prepare_projection_data",
+                "pyvasplot.analysis.projections.prepare_projection_data",
                 return_value=(kx, bands, procar_data),
             ),
-            patch("pyvasplot.analysis.projections._project_procar"),
+            patch("pyvasplot.analysis.projections.project_procar"),
             patch(
-                "pyvasplot.analysis.projections._make_energy_map",
+                "pyvasplot.analysis.projections.make_energy_map",
                 side_effect=make_energy_map,
             ),
             self.assertRaisesRegex(ValueError, "ky coordinates must be strictly increasing"),
@@ -344,12 +344,12 @@ class TestGenerateProcarKxkyMap(unittest.TestCase):
 
         with (
             patch(
-                "pyvasplot.analysis.projections._prepare_projection_data",
+                "pyvasplot.analysis.projections.prepare_projection_data",
                 return_value=(kx, bands, procar_data),
             ),
-            patch("pyvasplot.analysis.projections._project_procar"),
+            patch("pyvasplot.analysis.projections.project_procar"),
             patch(
-                "pyvasplot.analysis.projections._make_energy_map",
+                "pyvasplot.analysis.projections.make_energy_map",
                 side_effect=make_energy_map,
             ),
         ):
@@ -376,12 +376,12 @@ class TestGenerateProcarKxkyMap(unittest.TestCase):
 
         with (
             patch(
-                "pyvasplot.analysis.projections._prepare_projection_data",
+                "pyvasplot.analysis.projections.prepare_projection_data",
                 return_value=(kx, bands, procar_data),
             ),
-            patch("pyvasplot.analysis.projections._project_procar"),
+            patch("pyvasplot.analysis.projections.project_procar"),
             patch(
-                "pyvasplot.analysis.projections._make_energy_map",
+                "pyvasplot.analysis.projections.make_energy_map",
                 return_value=procar_map,
             ),
         ):

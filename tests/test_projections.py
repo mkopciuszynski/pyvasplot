@@ -7,7 +7,7 @@ from pymatgen.io.vasp.outputs import Outcar, Procar
 from pymatgen.util.typing import Spin
 
 from pyvasplot import PyVASP
-from pyvasplot.analysis._procar import (
+from pyvasplot.analysis import (
     orbital_indices_for,
     prepare_projection_data,
     project_procar,
