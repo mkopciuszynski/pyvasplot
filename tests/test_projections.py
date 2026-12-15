@@ -2,12 +2,15 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import cast
+from unittest.mock import Mock
 
+import numpy as np
 from pymatgen.io.vasp.outputs import Outcar, Procar
 from pymatgen.util.typing import Spin
 
 from pyvasplot import PyVASP
 from pyvasplot.analysis import (
+    make_energy_map,
     orbital_indices_for,
     prepare_projection_data,
     project_procar,
@@ -35,6 +38,24 @@ EXPECTED_PROJECTIONS = {
     (-1, -1, 10, 0): 0.172,
     (-1, -1, 11, 0): 0.009,
 }
+
+
+class TestMakeEnergyMap(unittest.TestCase):
+    def test_applies_lorentzian_broadening_and_projection_weight(self):
+        dft = Mock(efermi=0.0, eshift=0.0, nbands=1)
+
+        result = make_energy_map(
+            dft,
+            kx=np.array([0.0]),
+            bands=np.array([[0.0]]),
+            projection=np.array([[2.0]]),
+            e_min=-1.0,
+            e_max=1.0,
+            e_size=3,
+            lorentz_width=1.0,
+        )
+
+        np.testing.assert_allclose(result, [[1.0, 2.0, 1.0]])
 
 
 class TestProjections(unittest.TestCase):

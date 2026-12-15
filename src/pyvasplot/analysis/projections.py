@@ -109,6 +109,15 @@ def project_procar(
     raise ValueError("ion_reduction must be 'sum' or 'mean'")
 
 
+def _lorentz(
+    energy_vec: NDArray,
+    energy: float,
+    lorentz_width: float,
+) -> NDArray:
+    """Evaluate a Lorentzian centered at ``energy``."""
+    return 1 / (1 + ((energy_vec - energy) / lorentz_width) ** 2)
+
+
 def make_energy_map(
     dft: PyVASP,
     kx: NDArray,
@@ -129,8 +138,10 @@ def make_energy_map(
             energy = shifted_bands[ik, ib]
 
             if e_min < energy < e_max:
-                result[ik, :] += projection[ik, ib] / (
-                    1 + ((energy_vec - energy) / lorentz_width) ** 2
+                result[ik, :] += projection[ik, ib] * _lorentz(
+                    energy_vec,
+                    energy,
+                    lorentz_width,
                 )
 
     return result
