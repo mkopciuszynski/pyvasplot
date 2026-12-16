@@ -10,7 +10,7 @@ from pyvasplot import PyVASP
 from pyvasplot.analysis.kpath import generate_kpath_bands
 from pyvasplot.plotting import plot_bands, plot_kpath, plot_procar_bands
 from pyvasplot.plotting.kpath import _reciprocal_lattice_points
-from pyvasplot.plotting.projections import plot_procar_band_map, plot_procar_kxky
+from pyvasplot.plotting.projections import plot_procar_band_map, plot_procar_kxky_map
 from pyvasplot.plotting.structure import plot_structure
 
 DATA_DIR = Path(__file__).parent / "data"
@@ -226,7 +226,7 @@ class TestPlot(unittest.TestCase):
             "pyvasplot.plotting.projections.generate_procar_kxky_map",
             return_value=(data, kx, ky),
         ) as generate_map:
-            plot_procar_kxky(
+            plot_procar_kxky_map(
                 self.dft,
                 kx_norm=1.0,
                 ky_norm=1.0,
@@ -258,7 +258,7 @@ class TestPlot(unittest.TestCase):
             "pyvasplot.plotting.projections.generate_procar_kxky_map",
             return_value=(mirrored_kx, mirrored_kx_coordinates, ky),
         ):
-            ax = plot_procar_kxky(
+            ax = plot_procar_kxky_map(
                 self.dft,
                 kx_norm=1.0,
                 ky_norm=2.0,
@@ -278,7 +278,7 @@ class TestPlot(unittest.TestCase):
             "pyvasplot.plotting.projections.generate_procar_kxky_map",
             return_value=(mirrored_ky, kx, mirrored_ky_coordinates),
         ):
-            ax = plot_procar_kxky(
+            ax = plot_procar_kxky_map(
                 self.dft,
                 kx_norm=1.0,
                 ky_norm=2.0,
@@ -301,7 +301,7 @@ class TestPlot(unittest.TestCase):
             "pyvasplot.plotting.projections.generate_procar_kxky_map",
             return_value=(data, kx, ky),
         ):
-            ax = plot_procar_kxky(self.dft, kx_norm=1.0, ky_norm=1.0)
+            ax = plot_procar_kxky_map(self.dft, kx_norm=1.0, ky_norm=1.0)
 
         self.assertEqual(ax.get_xlabel(), r"$k_x$")
         self.assertEqual(ax.get_ylabel(), r"$k_y$")
@@ -310,7 +310,7 @@ class TestPlot(unittest.TestCase):
             "pyvasplot.plotting.projections.generate_procar_kxky_map",
             return_value=(data, kx, ky),
         ):
-            ax = plot_procar_kxky(self.dft, ky_norm=1.0)
+            ax = plot_procar_kxky_map(self.dft, ky_norm=1.0)
 
         self.assertEqual(ax.get_xlabel(), r"$k_x$ (1/Å)")
         self.assertEqual(ax.get_ylabel(), r"$k_y$")
