@@ -279,11 +279,19 @@ def _broaden_bands_at_energy(
     energy: float,
     energy_broadening: float,
 ) -> NDArray:
-    """Spectral weight at one energy; the last axis (bands) is summed over."""
-    return np.sum(
-        weights * _lorentzian(energy, band_energies, energy_broadening),
-        axis=-1,
-    )
+    """Sum weighted Lorentzians at one energy over the last (band) axis.
+
+    Reuse a scratch array for the Lorentzian calculation to avoid intermediate
+    arrays; the full Lorentzian tails are retained.
+    """
+    scratch = np.empty_like(band_energies, dtype=float)
+    np.subtract(energy, band_energies, out=scratch)
+    np.divide(scratch, energy_broadening, out=scratch)
+    np.square(scratch, out=scratch)
+    scratch += 1.0
+    np.reciprocal(scratch, out=scratch)
+    scratch *= weights
+    return np.sum(scratch, axis=-1)
 
 
 def mirror_around_zero(intensity: NDArray, k: NDArray) -> tuple[NDArray, NDArray]:

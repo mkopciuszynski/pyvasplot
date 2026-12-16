@@ -15,7 +15,10 @@ from pyvasplot.analysis import (
     prepare_projection_data,
     project_procar,
 )
-from pyvasplot.analysis.projections import _broaden_bands_in_energy
+from pyvasplot.analysis.projections import (
+    _broaden_bands_at_energy,
+    _broaden_bands_in_energy,
+)
 
 DATA_DIR = Path(__file__).parent / "data"
 MODEL_DIR = DATA_DIR / "WSb_110_GGA_0012"
@@ -139,6 +142,33 @@ class TestComputeBandMap(unittest.TestCase):
 
 
 class TestComputeKxKyMap(unittest.TestCase):
+    def test_broadens_each_band_at_energy_with_its_projection_weight(self):
+        band_energies = np.array(
+            [[[0.0, 0.5], [0.25, -0.5]], [[0.1, 0.3], [0.4, -0.2]]]
+        )
+        weights = np.array(
+            [[[1.0, 0.5], [0.25, 2.0]], [[0.6, 1.2], [0.8, 0.3]]]
+        )
+        energy = 0.0
+        broadening = 0.2
+        expected = np.sum(
+            weights
+            / (
+                1.0
+                + ((energy - band_energies) / broadening) ** 2
+            ),
+            axis=-1,
+        )
+
+        actual = _broaden_bands_at_energy(
+            band_energies,
+            weights,
+            energy,
+            broadening,
+        )
+
+        np.testing.assert_allclose(actual, expected)
+
     def test_interpolates_and_mirrors_axes_independently(self):
         energies = np.add.outer([0.0, 1.0], [0.0, 1.0])[:, :, np.newaxis]
         result = compute_kxky_map(
