@@ -198,6 +198,13 @@ class PyVASP:
         self._efermi = value
 
     @property
+    def energy_reference(self) -> float:
+        """Effective Fermi energy, including the user-defined energy shift."""
+        if self.efermi is None:
+            raise ValueError("Fermi energy was not loaded.")
+        return self.efermi + self.eshift
+
+    @property
     def nbands(self) -> int:
         return self.eigenvalues.shape[1]
 

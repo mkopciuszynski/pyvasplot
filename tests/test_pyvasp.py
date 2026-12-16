@@ -469,6 +469,21 @@ class TestPyVASP(unittest.TestCase):
             _ = dft.structure
         self.assertIsNone(dft.outcar)
 
+    def test_energy_reference_includes_manual_shift(self):
+        dft = PyVASP(
+            self.test_data_dir,
+            calculation_type="BS_KPATH",
+            local_dir=self.cache_dir,
+        )
+
+        with self.assertRaisesRegex(ValueError, "Fermi energy was not loaded"):
+            _ = dft.energy_reference
+
+        dft.efermi = 1.25
+        dft.eshift = 0.5
+
+        self.assertEqual(dft.energy_reference, 1.75)
+
     def test_invalid_zip_subpath(self):
         """An invalid calculation path inside a ZIP should fail."""
 

@@ -8,7 +8,6 @@ from numpy.typing import NDArray
 from scipy.interpolate import CubicSpline
 
 from pyvasplot.analysis.bands import (
-    _shifted_bands,
     generate_line_bands,
 )
 from pyvasplot.analysis.kpath import generate_kpath_bands
@@ -153,7 +152,9 @@ def make_energy_map(
 
     energy_vec = np.linspace(e_min, e_max, e_size)
     result = np.zeros((len(kx), e_size))
-    shifted_bands = _shifted_bands(dft, bands)
+    shifted_bands = bands - dft.energy_reference
+
+    
 
     for ik in range(len(kx)):
         for ib in range(dft.nbands):
@@ -167,6 +168,8 @@ def make_energy_map(
                 )
 
     return result
+
+
 
 
 def generate_procar_bands(
@@ -190,7 +193,7 @@ def generate_procar_bands(
         ions,
         orbitals,
     )
-    energy = _shifted_bands(dft, bands)
+    energy = bands - dft.energy_reference
 
     return kx, energy, projection
 

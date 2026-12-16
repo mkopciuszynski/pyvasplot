@@ -11,12 +11,11 @@ from pymatgen.util.typing import Spin
 from pyvasplot import PyVASP
 from pyvasplot.analysis import (
     _interpolate_map,
-    make_energy_map,
     _orbital_indices_for,
+    make_energy_map,
     prepare_projection_data,
     project_procar,
 )
-from pyvasplot.analysis.bands import _shifted_bands
 
 DATA_DIR = Path(__file__).parent / "data"
 MODEL_DIR = DATA_DIR / "WSb_110_GGA_0012"
@@ -43,7 +42,7 @@ EXPECTED_PROJECTIONS = {
 
 class TestMakeEnergyMap(unittest.TestCase):
     def test_applies_lorentzian_broadening_and_projection_weight(self):
-        dft = Mock(efermi=0.0, eshift=0.0, nbands=1)
+        dft = Mock(energy_reference=0.0, nbands=1)
 
         result = make_energy_map(
             dft,
@@ -198,10 +197,10 @@ class TestProjections(unittest.TestCase):
         self.assertAlmostEqual(kx[0], 0.0)
         self.assertAlmostEqual(kx[-1], self.dft.knorm)
 
-        shifted_bands = _shifted_bands(self.dft, bands)
-
         self.assertAlmostEqual(
-            shifted_bands[0, 0], EXPECTED_BAND_ENERGIES[0, 0] - 4.5587, places=4
+            (bands - self.dft.energy_reference)[0, 0],
+            EXPECTED_BAND_ENERGIES[0, 0] - 4.5587,
+            places=4,
         )
 
 
