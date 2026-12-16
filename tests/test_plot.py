@@ -263,7 +263,7 @@ class TestPlot(unittest.TestCase):
 
     def test_plot_procar_kxky_mirrors_each_axis_independently(self):
         kx = np.array([0.0, 1.0])
-        ky = np.array([0.0, 1.0, 2.0])
+        ky = np.array([0.0, 0.5, 2.0])
         data = np.arange(1, 7).reshape(2, 3)
         mirrored_kx = np.concatenate((data[1:2, :], data), axis=0)
         mirrored_kx_coordinates = np.array([-1.0, 0.0, 1.0])
@@ -279,11 +279,16 @@ class TestPlot(unittest.TestCase):
                 kx_mirror=True,
             )
 
-        image = ax.images[0]
-        self.assertEqual(image.get_array().shape, (3, 3))
+        mesh = ax.collections[0]
+        self.assertEqual(mesh.get_array().shape, (3, 3))
+        coordinates = mesh.get_coordinates()
         np.testing.assert_allclose(
-            image.get_extent(),
-            (-1.5, 1.5, -0.5, 2.5),
+            coordinates[0, :, 0],
+            [-1.5, -0.5, 0.5, 1.5],
+        )
+        np.testing.assert_allclose(
+            coordinates[:, 0, 1],
+            [-0.25, 0.25, 1.25, 2.75],
         )
 
         mirrored_ky = np.concatenate((data[:, 1:][:, ::-1], data), axis=1)
@@ -299,11 +304,16 @@ class TestPlot(unittest.TestCase):
                 ky_mirror=True,
             )
 
-        image = ax.images[0]
-        self.assertEqual(image.get_array().shape, (5, 2))
+        mesh = ax.collections[0]
+        self.assertEqual(mesh.get_array().shape, (5, 2))
+        coordinates = mesh.get_coordinates()
         np.testing.assert_allclose(
-            image.get_extent(),
-            (-0.5, 1.5, -2.5, 2.5),
+            coordinates[0, :, 0],
+            [-0.5, 0.5, 1.5],
+        )
+        np.testing.assert_allclose(
+            coordinates[:, 0, 1],
+            [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5],
         )
 
     def test_plot_procar_kxky_labels_follow_normalization(self):

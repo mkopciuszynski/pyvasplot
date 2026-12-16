@@ -143,7 +143,7 @@ def plot_procar_kxky_map(
     Uses the same spectral-function kernel as ``plot_procar_band_map``, so
     use the same ``energy_broadening`` and ``k_resolution`` in both for
     consistent maps. ``kx_mirror`` / ``ky_mirror`` mirror across the zero
-    axes. Extra ``kwargs`` go to ``imshow``.
+    axes. Extra ``kwargs`` go to ``pcolormesh``.
     """
     intensity, kx, ky = generate_procar_kxky_map(
         dft,
@@ -158,26 +158,19 @@ def plot_procar_kxky_map(
         ky_mirror=ky_mirror,
     )
 
-    kx_step = kx[1] - kx[0]
-    ky_step = ky[1] - ky[0]
-
     if ax is None:
         _, ax = plt.subplots(figsize=(6, 4))
 
     kwargs.setdefault("vmin", 0.0)
-    ax.imshow(
+    ax.pcolormesh(
+        kx,
+        ky,
         intensity.T,
         cmap=cmap,
-        aspect="auto",
-        origin="lower",
-        extent=(
-            kx[0] - kx_step / 2,
-            kx[-1] + kx_step / 2,
-            ky[0] - ky_step / 2,
-            ky[-1] + ky_step / 2,
-        ),
+        shading="nearest",
         **kwargs,
     )
+    ax.set_aspect("auto")
     ax.set_xlabel(k_component_label("x", normalized=kx_norm is not None))
     ax.set_ylabel(k_component_label("y", normalized=ky_norm is not None))
     return ax

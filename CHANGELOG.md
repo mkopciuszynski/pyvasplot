@@ -11,6 +11,7 @@
 ### Changed
 - PROCAR band and kx-ky maps now use the same spectral-function algorithm and support ion reduction by sum or mean.
 - kx-ky maps are generated from the full set of ky slices at a requested energy cut, with independent mirroring on each axis.
+- KXKY projection maps use coordinate-aware `pcolormesh` rendering to preserve nonuniform kx/ky grid positions.
 
 ### Breaking changes
 - `generate_procar_map` and `plot_procar_map` are replaced by `generate_procar_band_map` and `plot_procar_band_map`; `plot_procar_bands` is replaced by `plot_procar_scatter`.
