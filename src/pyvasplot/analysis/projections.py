@@ -248,14 +248,28 @@ def _broaden_bands_in_energy(
     energy_axis: NDArray,
     energy_broadening: float,
 ) -> NDArray:
-    """Sum one weighted Lorentzian per band: returns ``[k_index, energy_index]``."""
+    """Sum weighted Lorentzians over bands; return ``[k_index, energy_index]``.
+
+    For each band, calculate
+    ``weight * 1 / (1 + ((energy - band_energy) / energy_broadening) ** 2)``
+    across the k and energy axes, then add it to the result. A reusable scratch
+    array and in-place operations avoid temporary arrays; Lorentzian tails are
+    not truncated.
+    """
     intensity = np.zeros((band_energies.shape[0], len(energy_axis)))
+    scratch = np.empty_like(intensity)
     for band in range(band_energies.shape[1]):
-        intensity += weights[:, band, np.newaxis] * _lorentzian(
+        np.subtract(
             energy_axis[np.newaxis, :],
             band_energies[:, band, np.newaxis],
-            energy_broadening,
+            out=scratch,
         )
+        np.divide(scratch, energy_broadening, out=scratch)
+        np.square(scratch, out=scratch)
+        scratch += 1.0
+        np.reciprocal(scratch, out=scratch)
+        scratch *= weights[:, band, np.newaxis]
+        intensity += scratch
     return intensity
 
 

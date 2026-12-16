@@ -15,6 +15,7 @@ from pyvasplot.analysis import (
     prepare_projection_data,
     project_procar,
 )
+from pyvasplot.analysis.projections import _broaden_bands_in_energy
 
 DATA_DIR = Path(__file__).parent / "data"
 MODEL_DIR = DATA_DIR / "WSb_110_GGA_0012"
@@ -40,6 +41,35 @@ EXPECTED_PROJECTIONS = {
 
 
 class TestComputeBandMap(unittest.TestCase):
+    def test_broadens_each_band_with_its_projection_weight(self):
+        band_energies = np.array([[0.0, 0.5], [0.25, -0.5]])
+        weights = np.array([[1.0, 0.5], [0.25, 2.0]])
+        energy_axis = np.array([-0.5, 0.0, 0.5])
+        broadening = 0.2
+
+        expected = np.zeros((2, len(energy_axis)))
+        for band in range(band_energies.shape[1]):
+            expected += weights[:, band, np.newaxis] / (
+                1.0
+                + (
+                    (
+                        energy_axis[np.newaxis, :]
+                        - band_energies[:, band, np.newaxis]
+                    )
+                    / broadening
+                )
+                ** 2
+            )
+
+        actual = _broaden_bands_in_energy(
+            band_energies,
+            weights,
+            energy_axis,
+            broadening,
+        )
+
+        np.testing.assert_allclose(actual, expected)
+
     def test_interpolates_bands_before_broadening_and_mirrors_k(self):
         result = compute_band_map(
             k=np.array([0.0, 1.0]),

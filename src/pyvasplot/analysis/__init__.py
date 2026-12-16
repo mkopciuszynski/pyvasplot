@@ -3,7 +3,6 @@ from pyvasplot.analysis.kpath import generate_kpath_bands
 from pyvasplot.analysis.projections import (
     N_ENERGY_POINTS,
     N_K_POINTS,
-    N_KXKY_POINTS,
     BandMap,
     KxKyMap,
     _orbital_indices_for,
@@ -19,7 +18,6 @@ from pyvasplot.analysis.projections import (
 
 __all__ = [
     "N_ENERGY_POINTS",
-    "N_KXKY_POINTS",
     "N_K_POINTS",
     "BandMap",
     "KxKyMap",
