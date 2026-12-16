@@ -176,15 +176,6 @@ def project_procar(
 
 
 # ================================================================== helpers
-def _lorentzian(
-    x: NDArray | float,
-    center: NDArray | float,
-    half_width: float,
-) -> NDArray:
-    """Lorentzian with peak height 1 at ``x == center`` and HWHM ``half_width``."""
-    return 1.0 / (1.0 + ((x - center) / half_width) ** 2)
-
-
 def _make_fine_k_grid(k: NDArray, n_points: int) -> NDArray:
     """Uniform grid with ``n_points`` points from ``k[0]`` to ``k[-1]``."""
     if (
@@ -553,15 +544,16 @@ def compute_kxky_map(
 
 
 # ================================================== PyVASP-level: E(k) bands
-def generate_procar_bands(
+def _generate_procar_band_data(
     dft: PyVASP,
     ions: int | Sequence[int] | np.ndarray | None = None,
     orbitals: str | Sequence[str] | None = None,
+    ion_reduction: Literal["sum", "mean"] = "mean",
     k_section: int | None = None,
     k_norm: float | None = None,
     k_flip: bool = False,
 ) -> tuple[NDArray, NDArray, NDArray]:
-    """Return k coordinates, Fermi-shifted band energies, and PROCAR weights."""
+    """Prepare k coordinates, shifted band energies, and projected weights."""
     kx, bands, procar_data = prepare_projection_data(
         dft,
         k_section=k_section,
@@ -573,10 +565,28 @@ def generate_procar_bands(
         dft.procar_orbitals,
         ions,
         orbitals,
+        ion_reduction,
     )
-    energy = bands - dft.energy_reference
+    return kx, bands - dft.energy_reference, projection
 
-    return kx, energy, projection
+
+def generate_procar_bands(
+    dft: PyVASP,
+    ions: int | Sequence[int] | np.ndarray | None = None,
+    orbitals: str | Sequence[str] | None = None,
+    k_section: int | None = None,
+    k_norm: float | None = None,
+    k_flip: bool = False,
+) -> tuple[NDArray, NDArray, NDArray]:
+    """Return k coordinates, Fermi-shifted band energies, and PROCAR weights."""
+    return _generate_procar_band_data(
+        dft,
+        ions=ions,
+        orbitals=orbitals,
+        k_section=k_section,
+        k_norm=k_norm,
+        k_flip=k_flip,
+    )
 
 
 def generate_procar_band_map(
@@ -601,15 +611,18 @@ def generate_procar_band_map(
     ``intensity[k_index, energy_index]``. See ``compute_band_map`` for the
     meaning of the broadening and resolution parameters.
     """
-    k, bands, procar_data = prepare_projection_data(
-        dft, k_section=k_section, k_norm=k_norm, k_flip=k_flip
-    )
-    weights = project_procar(
-        procar_data, dft.procar_orbitals, ions, orbitals, ion_reduction
+    k, energies, weights = _generate_procar_band_data(
+        dft,
+        ions=ions,
+        orbitals=orbitals,
+        ion_reduction=ion_reduction,
+        k_section=k_section,
+        k_norm=k_norm,
+        k_flip=k_flip,
     )
     return compute_band_map(
         k,
-        bands - dft.energy_reference,
+        energies,
         weights,
         energy_min=energy_min,
         energy_max=energy_max,
