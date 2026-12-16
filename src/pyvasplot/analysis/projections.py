@@ -15,17 +15,60 @@ from pyvasplot.analysis.kpath import generate_kpath_bands
 from pyvasplot.pyvasp import PyVASP
 
 __all__ = [
+    "generate_procar_band_map",
     "generate_procar_bands",
     "generate_procar_kxky_map",
-    "generate_procar_band_map",
-    "_interpolate_map",
     "make_energy_map",
     "mirror_kxky_map",
-    "_orbital_indices_for",
     "prepare_projection_data",
     "project_procar",
 ]
 
+
+def _lorentz(
+    energy_vec: NDArray,
+    energy: float,
+    width: float,
+) -> NDArray:
+    """Evaluate a Lorentzian centered at ``energy``."""
+    return 1 / (1 + ((energy_vec - energy) / width) ** 2)
+
+
+def _interpolate_map(
+    kx: NDArray,
+    data: NDArray,
+    kx_interp: NDArray,
+) -> NDArray:
+    """Interpolate an energy map along the k direction."""
+    return CubicSpline(kx, data, axis=0)(kx_interp)
+
+
+def _orbital_indices_for(
+    orbitals: Sequence[str],
+    selection: str | Sequence[str] | None,
+) -> tuple[int, ...]:
+    """Convert selected orbital names into PROCAR orbital indices."""
+    if selection is None:
+        return tuple(range(len(orbitals)))
+
+    if isinstance(selection, str):
+        selected = [selection]
+    else:
+        selected = list(selection)
+
+    if not selected:
+        return tuple(range(len(orbitals)))
+
+    return tuple([orbitals.index(orbital) for orbital in selected])
+
+
+def _validate_interpolation_factor(factor: int, name: str) -> None:
+    if (
+        isinstance(factor, bool)
+        or not isinstance(factor, (int, np.integer))
+        or factor < 1
+    ):
+        raise ValueError(f"{name} must be a positive integer.")
 
 
 def prepare_projection_data(
@@ -96,15 +139,6 @@ def project_procar(
     raise ValueError("ion_reduction must be 'sum' or 'mean'")
 
 
-def _lorentz(
-    energy_vec: NDArray,
-    energy: float,
-    width: float,
-) -> NDArray:
-    """Evaluate a Lorentzian centered at ``energy``."""
-    return 1 / (1 + ((energy_vec - energy) / width) ** 2)
-
-
 def make_energy_map(
     dft: PyVASP,
     kx: NDArray,
@@ -133,49 +167,6 @@ def make_energy_map(
                 )
 
     return result
-
-
-def _interpolate_map(
-    kx: NDArray,
-    data: NDArray,
-    kx_interp: NDArray,
-) -> NDArray:
-    """Interpolate an energy map along the k direction."""
-    result = np.zeros((len(kx_interp), data.shape[1]))
-
-    for ie in range(data.shape[1]):
-        spline = CubicSpline(kx, data[:, ie])
-        result[:, ie] = spline(kx_interp)
-
-    return result
-
-
-def _orbital_indices_for(
-    orbitals: Sequence[str],
-    selection: str | Sequence[str] | None,
-) -> tuple[int, ...]:
-    """Convert selected orbital names into PROCAR orbital indices."""
-    if selection is None:
-        return tuple(range(len(orbitals)))
-
-    if isinstance(selection, str):
-        selected = [selection]
-    else:
-        selected = list(selection)
-
-    if not selected:
-        return tuple(range(len(orbitals)))
-
-    return tuple([orbitals.index(orbital) for orbital in selected])
-
-
-def _validate_interpolation_factor(factor: int, name: str) -> None:
-    if (
-        isinstance(factor, bool)
-        or not isinstance(factor, (int, np.integer))
-        or factor < 1
-    ):
-        raise ValueError(f"{name} must be a positive integer.")
 
 
 def generate_procar_bands(
@@ -411,9 +402,7 @@ def generate_procar_kxky_map(
                 kx_slice,
                 kx_grid,
             ):
-                raise ValueError(
-                    "kx coordinates must be identical across ky slices."
-                )
+                raise ValueError("kx coordinates must be identical across ky slices.")
 
             projection = project_procar(
                 procar_data,

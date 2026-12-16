@@ -10,6 +10,7 @@ from pymatgen.util.typing import Spin
 
 from pyvasplot import PyVASP
 from pyvasplot.analysis import (
+    _interpolate_map,
     make_energy_map,
     _orbital_indices_for,
     prepare_projection_data,
@@ -116,6 +117,17 @@ class TestProjections(unittest.TestCase):
                 self.assertAlmostEqual(
                     procar_data[kpoint, band, ion, orbital], expected, places=3
                 )
+
+    def test_interpolate_map_along_k_direction(self):
+        kx = np.array([0.0, 1.0, 2.0])
+        data = np.column_stack((2.0 * kx, 3.0 * kx + 1.0))
+        kx_interp = np.array([0.5, 1.5])
+
+        result = _interpolate_map(kx, data, kx_interp)
+
+        np.testing.assert_allclose(result[:, 0], [1.0, 3.0])
+        np.testing.assert_allclose(result[:, 1], [2.5, 5.5])
+        self.assertEqual(result.shape, (2, 2))
 
     def test_projections(self):
         """Verify orbital selection, ion reduction, and energy preparation."""
