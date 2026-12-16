@@ -26,7 +26,7 @@ __all__ = [
 
 def _lorentz(
     energy_vec: NDArray,
-    energy: float,
+    energy: float | NDArray,
     width: float,
 ) -> NDArray:
     """Evaluate a Lorentzian centered at ``energy``."""
@@ -146,9 +146,11 @@ def make_energy_map(
     e_min: float,
     e_max: float,
     e_size: int,
-    lorentz_width: float,
+    band_e_width: float,
 ) -> NDArray:
     """Convert discrete bands into a Lorentzian-broadened map."""
+    if not np.isfinite(band_e_width) or band_e_width <= 0:
+        raise ValueError("band_e_width must be greater than zero.")
 
     energy_vec = np.linspace(e_min, e_max, e_size)
     result = np.zeros((len(kx), e_size))
@@ -164,7 +166,7 @@ def make_energy_map(
                 result[ik, :] += projection[ik, ib] * _lorentz(
                     energy_vec,
                     energy,
-                    lorentz_width,
+                    band_e_width,
                 )
 
     return result
@@ -208,14 +210,18 @@ def generate_procar_band_map(
     e_min: float = -3.0,
     e_max: float = 1.0,
     ek_size: int = 256,
-    lorentz_width: float = 0.04,
+    band_e_width: float = 0.04,
     k_interpolation_factor: int = 2,
+    band_k_width: float = 0.04,
+    k_mirror: bool = False,
 ) -> tuple[NDArray, NDArray, NDArray]:
-    """Generate an interpolated spectral map and its k and energy coordinates.
+    """Generate a broadened spectral map and its k and energy coordinates.
 
     The returned tuple contains ``(map, kx, energy)``. The map is indexed as
     ``map[kx_index, energy_index]``.
 
+    ``band_e_width`` and ``band_k_width`` are Lorentzian half-widths in eV
+    and reciprocal-space units, respectively.
     ``k_interpolation_factor`` is the number of subdivisions per original
     k interval. A value of 1 keeps the original k-point sampling.
     """
@@ -223,6 +229,10 @@ def generate_procar_band_map(
         k_interpolation_factor,
         "k_interpolation_factor",
     )
+    if not np.isfinite(band_e_width) or band_e_width <= 0:
+        raise ValueError("band_e_width must be greater than zero.")
+    if not np.isfinite(band_k_width) or band_k_width <= 0:
+        raise ValueError("band_k_width must be greater than zero.")
 
     kx, bands, procar_data = prepare_projection_data(
         dft,
@@ -244,18 +254,28 @@ def generate_procar_band_map(
         e_min,
         e_max,
         ek_size,
-        lorentz_width,
+        band_e_width,
     )
     kx_interp = np.linspace(
         kx.min(),
         kx.max(),
         (len(kx) - 1) * k_interpolation_factor + 1,
     )
-    procar_map_interp = _interpolate_map(
-        kx,
-        procar_map,
-        kx_interp,
+    k_broadening = _lorentz(
+        kx_interp[:, np.newaxis],
+        kx[np.newaxis, :],
+        band_k_width,
     )
+    k_broadening /= np.sum(k_broadening, axis=1, keepdims=True)
+    procar_map_interp = k_broadening @ procar_map
+
+    if k_mirror:
+        procar_map_interp = np.concatenate(
+            (procar_map_interp[:0:-1], procar_map_interp),
+            axis=0,
+        )
+        kx_interp = np.concatenate((-kx_interp[:0:-1], kx_interp))
+
     energy = np.linspace(e_min, e_max, ek_size)
 
     return procar_map_interp, kx_interp, energy

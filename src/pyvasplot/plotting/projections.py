@@ -7,9 +7,9 @@ import numpy as np
 from matplotlib.axes import Axes
 
 from pyvasplot.analysis.projections import (
+    generate_procar_band_map,
     generate_procar_bands,
     generate_procar_kxky_map,
-    generate_procar_band_map,
 )
 from pyvasplot.plotting._labels import (
     ENERGY_LABEL,
@@ -86,7 +86,7 @@ def plot_procar_bands(
     return ax
 
 
-def plot_procar_map(
+def plot_procar_band_map(
     dft: PyVASP,
     ions: int | Sequence[int] | np.ndarray | None = None,
     orbitals: str | Sequence[str] | None = None,
@@ -97,61 +97,52 @@ def plot_procar_map(
     e_min: float = -3.0,
     e_max: float = 1.0,
     ek_size: int = 256,
-    lorentz_width: float = 0.04,
+    band_e_width: float = 0.04,
     k_interpolation_factor: int = 2,
     cmap: str = "inferno",
     ax: Axes | None = None,
+    band_k_width: float = 0.04,
     **kwargs,
 ) -> Axes:
     """Create an ARPES-like map from PROCAR projections.
 
+    ``band_e_width`` and ``band_k_width`` control Lorentzian broadening
+    along the energy and k axes.
     ``k_interpolation_factor`` sets the number of subdivisions per original
     k interval; 1 keeps the original k-point sampling.
     """
-    procar_map_interp, kx_interp, _ = generate_procar_band_map(
+    procar_map_interp, kx_interp, energy = generate_procar_band_map(
         dft,
         ions=ions,
         orbitals=orbitals,
         k_section=k_section,
         k_norm=k_norm,
         k_flip=k_flip,
+        k_mirror=k_mirror,
         e_min=e_min,
         e_max=e_max,
         ek_size=ek_size,
-        lorentz_width=lorentz_width,
+        band_e_width=band_e_width,
+        band_k_width=band_k_width,
         k_interpolation_factor=k_interpolation_factor,
     )
-    k_extent = k_norm if k_norm is not None else float(kx_interp.max())
 
     if ax is None:
         _, ax = plt.subplots(figsize=(6, 4))
 
-    if k_mirror:
-        procar_map_interp = np.concatenate(
-            (
-                np.flip(procar_map_interp, axis=0),
-                procar_map_interp,
-            ),
-            axis=0,
-        )
-
-        ax.imshow(
-            procar_map_interp.T,
-            cmap=cmap,
-            aspect="auto",
-            origin="lower",
-            extent=(-k_extent, k_extent, e_min, e_max),
-            **kwargs,
-        )
-    else:
-        ax.imshow(
-            procar_map_interp.T,
-            cmap=cmap,
-            aspect="auto",
-            origin="lower",
-            extent=(0, k_extent, e_min, e_max),
-            **kwargs,
-        )
+    ax.imshow(
+        procar_map_interp.T,
+        cmap=cmap,
+        aspect="auto",
+        origin="lower",
+        extent=(
+            float(kx_interp[0]),
+            float(kx_interp[-1]),
+            float(energy[0]),
+            float(energy[-1]),
+        ),
+        **kwargs,
+    )
 
     ax.set_xlabel(K_LABEL)
     ax.set_ylabel(ENERGY_LABEL)
@@ -172,9 +163,10 @@ def plot_procar_scatter(
     ek_size: int = 64,
     min_val: float = 0.01,
     norm_val: float = 0.5,
-    lorentz_width: float = 0.04,
+    band_e_width: float = 0.04,
     k_interpolation_factor: int = 1,
     ax: Axes | None = None,
+    band_k_width: float = 0.04,
     **kwargs,
 ) -> Axes:
     """Create a scatter-style ARPES map from PROCAR projections.
@@ -192,7 +184,8 @@ def plot_procar_scatter(
         e_min=e_min,
         e_max=e_max,
         ek_size=ek_size,
-        lorentz_width=lorentz_width,
+        band_e_width=band_e_width,
+        band_k_width=band_k_width,
         k_interpolation_factor=k_interpolation_factor,
     )
 

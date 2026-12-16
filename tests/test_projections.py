@@ -52,7 +52,7 @@ class TestMakeEnergyMap(unittest.TestCase):
             e_min=-1.0,
             e_max=1.0,
             e_size=3,
-            lorentz_width=1.0,
+            band_e_width=1.0,
         )
 
         np.testing.assert_allclose(result, [[1.0, 2.0, 1.0]])

@@ -394,6 +394,52 @@ class TestGenerateProcarKxkyMap(unittest.TestCase):
         self.assertEqual(data.shape, (5, 3))
         np.testing.assert_allclose(kx_coordinates, [0.0, 0.5, 1.0, 1.5, 2.0])
 
+    def test_band_map_broadens_and_mirrors_along_k(self):
+        dft = Mock()
+        dft.procar.orbitals = ["s"]
+        kx = np.array([0.0, 1.0, 2.0])
+        bands = np.zeros((3, 1))
+        procar_data = np.zeros((3, 1, 1, 1))
+        procar_map = np.array([[1.0], [0.0], [0.0]])
+
+        with (
+            patch(
+                "pyvasplot.analysis.projections.prepare_projection_data",
+                return_value=(kx, bands, procar_data),
+            ),
+            patch("pyvasplot.analysis.projections.project_procar"),
+            patch(
+                "pyvasplot.analysis.projections.make_energy_map",
+                return_value=procar_map,
+            ),
+        ):
+            narrow_map, _, _ = generate_procar_band_map(
+                dft,
+                ek_size=1,
+                k_interpolation_factor=1,
+                band_k_width=0.01,
+            )
+            broad_map, _, _ = generate_procar_band_map(
+                dft,
+                ek_size=1,
+                k_interpolation_factor=1,
+                band_k_width=1.0,
+            )
+            mirrored_map, mirrored_kx, _ = generate_procar_band_map(
+                dft,
+                ek_size=1,
+                k_interpolation_factor=1,
+                band_k_width=1.0,
+                k_mirror=True,
+            )
+
+        self.assertGreater(broad_map[1, 0], narrow_map[1, 0])
+        np.testing.assert_allclose(mirrored_kx, [-2.0, -1.0, 0.0, 1.0, 2.0])
+        np.testing.assert_allclose(
+            mirrored_map[:, 0],
+            np.concatenate((broad_map[:0:-1, 0], broad_map[:, 0])),
+        )
+
     def test_map_generators_reject_non_positive_or_non_integer_factors(self):
         for factor in (0, -1, 1.5, True):
             with (

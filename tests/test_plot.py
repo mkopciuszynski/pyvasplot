@@ -10,7 +10,7 @@ from pyvasplot import PyVASP
 from pyvasplot.analysis.kpath import generate_kpath_bands
 from pyvasplot.plotting import plot_bands, plot_kpath, plot_procar_bands
 from pyvasplot.plotting.kpath import _reciprocal_lattice_points
-from pyvasplot.plotting.projections import plot_procar_kxky, plot_procar_map
+from pyvasplot.plotting.projections import plot_procar_band_map, plot_procar_kxky
 from pyvasplot.plotting.structure import plot_structure
 
 DATA_DIR = Path(__file__).parent / "data"
@@ -188,20 +188,33 @@ class TestPlot(unittest.TestCase):
         ax = plot_procar_bands(self.dft, ions=[], orbitals=[])
         self.assertIsNotNone(ax)
 
-    def test_plot_procar_map_forwards_k_interpolation_factor(self):
+    def test_plot_procar_band_map_forwards_generator_options(self):
         kx = np.linspace(0.0, 1.0, 3)
         energy = np.linspace(-3.0, 1.0, 5)
         data = np.ones((len(kx), len(energy)))
 
         with patch(
-            "pyvasplot.plotting.projections.generate_procar_map",
+            "pyvasplot.plotting.projections.generate_procar_band_map",
             return_value=(data, kx, energy),
         ) as generate_map:
-            plot_procar_map(self.dft, k_interpolation_factor=3)
+            ax = plot_procar_band_map(
+                self.dft,
+                k_mirror=True,
+                k_flip=True,
+                band_e_width=0.2,
+                band_k_width=0.3,
+                k_interpolation_factor=3,
+            )
 
-        self.assertEqual(
-            generate_map.call_args.kwargs["k_interpolation_factor"],
-            3,
+        self.assertEqual(generate_map.call_args.kwargs["k_interpolation_factor"], 3)
+        self.assertTrue(generate_map.call_args.kwargs["k_mirror"])
+        self.assertTrue(generate_map.call_args.kwargs["k_flip"])
+        self.assertEqual(generate_map.call_args.kwargs["band_e_width"], 0.2)
+        self.assertEqual(generate_map.call_args.kwargs["band_k_width"], 0.3)
+        np.testing.assert_array_equal(ax.images[0].get_array(), data.T)
+        np.testing.assert_allclose(
+            ax.images[0].get_extent(),
+            [kx[0], kx[-1], energy[0], energy[-1]],
         )
 
     def test_plot_procar_kxky_forwards_both_interpolation_factors(self):
