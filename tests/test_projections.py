@@ -2,7 +2,6 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import cast
-from unittest.mock import Mock
 
 import numpy as np
 from pymatgen.io.vasp.outputs import Outcar, Procar
@@ -10,9 +9,9 @@ from pymatgen.util.typing import Spin
 
 from pyvasplot import PyVASP
 from pyvasplot.analysis import (
-    _interpolate_map,
     _orbital_indices_for,
-    make_energy_map,
+    compute_band_map,
+    compute_kxky_map,
     prepare_projection_data,
     project_procar,
 )
@@ -40,22 +39,107 @@ EXPECTED_PROJECTIONS = {
 }
 
 
-class TestMakeEnergyMap(unittest.TestCase):
-    def test_applies_lorentzian_broadening_and_projection_weight(self):
-        dft = Mock(energy_reference=0.0, nbands=1)
-
-        result = make_energy_map(
-            dft,
-            kx=np.array([0.0]),
-            bands=np.array([[0.0]]),
-            projection=np.array([[2.0]]),
-            e_min=-1.0,
-            e_max=1.0,
-            e_size=3,
-            band_e_width=1.0,
+class TestComputeBandMap(unittest.TestCase):
+    def test_interpolates_bands_before_broadening_and_mirrors_k(self):
+        result = compute_band_map(
+            k=np.array([0.0, 1.0]),
+            band_energies=np.array([[0.0], [1.0]]),
+            weights=np.ones((2, 1)),
+            energy_min=-1.0,
+            energy_max=1.0,
+            n_energy_points=3,
+            energy_broadening=1.0,
+            k_resolution=0.0,
+            n_k_points=3,
+            k_mirror=True,
         )
 
-        np.testing.assert_allclose(result, [[1.0, 2.0, 1.0]])
+        np.testing.assert_allclose(result.k, [-1.0, -0.5, 0.0, 0.5, 1.0])
+        self.assertEqual(result.intensity.shape, (5, 3))
+        np.testing.assert_allclose(result.intensity[0], result.intensity[-1])
+        np.testing.assert_allclose(result.intensity[1], result.intensity[-2])
+        np.testing.assert_allclose(result.intensity[2], [0.5, 1.0, 0.5])
+        np.testing.assert_allclose(result.energy, [-1.0, 0.0, 1.0])
+
+    def test_clips_interpolated_projection_weights_to_nonnegative(self):
+        result = compute_band_map(
+            k=np.array([0.0, 1.0]),
+            band_energies=np.zeros((2, 1)),
+            weights=np.array([[-1.0], [1.0]]),
+            energy_min=0.0,
+            energy_max=0.0,
+            n_energy_points=2,
+            energy_broadening=1.0,
+            k_resolution=0.0,
+            n_k_points=3,
+        )
+
+        np.testing.assert_allclose(result.intensity[:, 0], [0.0, 0.0, 1.0])
+
+    def test_rejects_mismatched_shapes_and_nonincreasing_k(self):
+        with self.assertRaisesRegex(ValueError, "same shape|\\(nk, nbands\\)"):
+            compute_band_map(
+                np.array([0.0, 1.0]),
+                np.zeros((2, 1)),
+                np.zeros((1, 1)),
+            )
+
+        with self.assertRaisesRegex(ValueError, "strictly increasing"):
+            compute_band_map(
+                np.array([0.0, 0.0]),
+                np.zeros((2, 1)),
+                np.ones((2, 1)),
+            )
+
+    def test_rejects_invalid_grid_dimensions(self):
+        with self.assertRaisesRegex(ValueError, "integer of at least 2"):
+            compute_band_map(
+                np.array([0.0, 1.0]),
+                np.zeros((2, 1)),
+                np.ones((2, 1)),
+                n_k_points=2.5,
+            )
+
+        with self.assertRaisesRegex(ValueError, "one-dimensional array"):
+            compute_band_map(
+                np.array([[0.0, 1.0]]),
+                np.zeros((2, 1)),
+                np.ones((2, 1)),
+            )
+
+
+class TestComputeKxKyMap(unittest.TestCase):
+    def test_interpolates_and_mirrors_axes_independently(self):
+        energies = np.add.outer([0.0, 1.0], [0.0, 1.0])[:, :, np.newaxis]
+        result = compute_kxky_map(
+            kx=np.array([0.0, 1.0]),
+            ky=np.array([0.0, 1.0]),
+            band_energies=energies,
+            weights=np.ones_like(energies),
+            energy_cut=0.0,
+            energy_broadening=1.0,
+            k_resolution=0.0,
+            n_kx_points=3,
+            n_ky_points=3,
+            kx_mirror=True,
+            ky_mirror=False,
+        )
+
+        np.testing.assert_allclose(result.kx, [-1.0, -0.5, 0.0, 0.5, 1.0])
+        np.testing.assert_allclose(result.ky, [0.0, 0.5, 1.0])
+        self.assertEqual(result.intensity.shape, (5, 3))
+        np.testing.assert_allclose(result.intensity[0], result.intensity[-1])
+        np.testing.assert_allclose(result.intensity[1], result.intensity[-2])
+        np.testing.assert_allclose(result.intensity[2], [1.0, 0.8, 0.5])
+
+    def test_rejects_mismatched_energy_and_weight_shapes(self):
+        with self.assertRaisesRegex(ValueError, "same shape"):
+            compute_kxky_map(
+                np.array([0.0, 1.0]),
+                np.array([0.0, 1.0]),
+                np.zeros((2, 2, 1)),
+                np.ones((2, 2, 2)),
+            )
 
 
 class TestProjections(unittest.TestCase):
@@ -116,17 +200,6 @@ class TestProjections(unittest.TestCase):
                 self.assertAlmostEqual(
                     procar_data[kpoint, band, ion, orbital], expected, places=3
                 )
-
-    def test_interpolate_map_along_k_direction(self):
-        kx = np.array([0.0, 1.0, 2.0])
-        data = np.column_stack((2.0 * kx, 3.0 * kx + 1.0))
-        kx_interp = np.array([0.5, 1.5])
-
-        result = _interpolate_map(kx, data, kx_interp)
-
-        np.testing.assert_allclose(result[:, 0], [1.0, 3.0])
-        np.testing.assert_allclose(result[:, 1], [2.5, 5.5])
-        self.assertEqual(result.shape, (2, 2))
 
     def test_projections(self):
         """Verify orbital selection, ion reduction, and energy preparation."""

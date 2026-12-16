@@ -37,6 +37,7 @@ dependencies = [
     "dill>=0.3.4",
     "tqdm>=4.60",
     "ase>=3.26",
+    "scipy>=1.11",
 ]
 
 

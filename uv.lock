@@ -1789,6 +1789,7 @@ dependencies = [
     { name = "matplotlib" },
     { name = "numpy" },
     { name = "pymatgen" },
+    { name = "scipy" },
     { name = "tqdm" },
 ]
 
@@ -1815,6 +1816,7 @@ requires-dist = [
     { name = "pymatgen", specifier = ">=2026.5.4" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "ruff", marker = "extra == 'dev'" },
+    { name = "scipy", specifier = ">=1.11" },
     { name = "sphinx", marker = "extra == 'docs'" },
     { name = "sphinx-rtd-theme", marker = "extra == 'docs'" },
     { name = "tqdm", specifier = ">=4.60" },

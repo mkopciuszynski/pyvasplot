@@ -6,7 +6,6 @@ from unittest.mock import Mock, call, patch
 import numpy as np
 
 from pyvasplot.analysis import generate_procar_kxky_map, mirror_kxky_map
-from pyvasplot.analysis.projections import generate_procar_band_map
 from pyvasplot.io.kxky import _sort_indexed_files, load_kxky
 from pyvasplot.pyvasp import PyVASP
 
@@ -179,310 +178,78 @@ class TestLoadKxky(unittest.TestCase):
 
 
 class TestGenerateProcarKxkyMap(unittest.TestCase):
-    def test_requires_multiple_ky_slices_and_preserves_selection(self):
-        dft = Mock()
-        dft.kxky = Mock()
-        dft.selected_ky = 0
-        dft.nky = 1
+    def setUp(self):
+        self.dft = Mock(
+            kxky=Mock(),
+            selected_ky=1,
+            nky=2,
+            kynorm=1.0,
+            energy_reference=0.0,
+            procar_orbitals=["s"],
+        )
+        self.kx = np.array([0.0, 1.0])
+        self.bands = np.zeros((2, 1))
+        self.procar_data = np.zeros((2, 1, 1, 1))
 
-        with self.assertRaisesRegex(ValueError, "n_ky must be at least 2"):
+    def test_requires_multiple_ky_slices(self):
+        dft = Mock(kxky=Mock(), nky=1)
+
+        with self.assertRaisesRegex(ValueError, "At least two ky slices"):
             generate_procar_kxky_map(dft)
 
-        self.assertEqual(dft.selected_ky, 0)
+    def test_builds_map_and_restores_selected_ky(self):
+        selected_indices = []
 
-    def test_requires_identical_kx_coordinates_for_each_ky_slice(self):
-        dft = Mock()
-        dft.kxky = Mock()
-        dft.selected_ky = 1
-        dft.nky = 2
-        dft.kynorm = 1.0
-        dft.procar.orbitals = ["s"]
-
-        kx = np.array([0.0, 1.0])
-        shifted_kx = np.array([0.0, 1.1])
-        bands = np.zeros((2, 1))
-        procar_data = np.zeros((2, 1, 1, 1))
+        def prepare_data(dft, **_):
+            selected_indices.append(dft.selected_ky)
+            return self.kx, self.bands, self.procar_data
 
         with (
             patch(
                 "pyvasplot.analysis.projections.prepare_projection_data",
-                side_effect=[
-                    (kx, bands, procar_data),
-                    (shifted_kx, bands, procar_data),
-                ],
-            ) as prepare_data,
-            patch("pyvasplot.analysis.projections.project_procar"),
-            patch(
-                "pyvasplot.analysis.projections.make_energy_map",
-                return_value=np.zeros((2, 10)),
+                side_effect=prepare_data,
             ),
+            patch(
+                "pyvasplot.analysis.projections.project_procar",
+                side_effect=[np.ones((2, 1)), np.ones((2, 1)) * 2],
+            ),
+        ):
+            result = generate_procar_kxky_map(
+                self.dft,
+                energy_broadening=1.0,
+                k_resolution=0.0,
+                n_kx_points=3,
+                n_ky_points=3,
+                kx_mirror=False,
+                ky_mirror=False,
+            )
+
+        self.assertEqual(selected_indices, [0, 1])
+        self.assertEqual(self.dft.selected_ky, 1)
+        self.assertEqual(result.intensity.shape, (3, 3))
+        np.testing.assert_allclose(result.kx, [0.0, 0.5, 1.0])
+        np.testing.assert_allclose(result.ky, [0.0, 0.5, 1.0])
+        np.testing.assert_allclose(result.intensity, [[1.0, 1.5, 2.0]] * 3)
+
+    def test_rejects_different_kx_coordinates_and_restores_selection(self):
+        shifted_kx = np.array([0.0, 1.1])
+        with (
+            patch(
+                "pyvasplot.analysis.projections.prepare_projection_data",
+                side_effect=[
+                    (self.kx, self.bands, self.procar_data),
+                    (shifted_kx, self.bands, self.procar_data),
+                ],
+            ),
+            patch("pyvasplot.analysis.projections.project_procar"),
             self.assertRaisesRegex(
                 ValueError,
                 "kx coordinates must be identical across ky slices",
             ),
         ):
-            generate_procar_kxky_map(dft, ek_size=10)
+            generate_procar_kxky_map(self.dft)
 
-        self.assertEqual(prepare_data.call_count, 2)
-        self.assertEqual(dft.selected_ky, 1)
-
-    def test_returns_map_and_coordinates_and_restores_selected_ky(self):
-        dft = Mock()
-        dft.kxky = Mock()
-        dft.selected_ky = 1
-        dft.nky = 2
-        dft.kynorm = 2.0
-        dft.procar.orbitals = ["s"]
-
-        kx = np.array([0.0, 1.0])
-        bands = np.zeros((2, 1))
-        procar_data = np.zeros((2, 1, 1, 1))
-
-        def make_energy_map(dft, *_):
-            return np.full((2, 10), dft.selected_ky + 1.0)
-
-        with (
-            patch(
-                "pyvasplot.analysis.projections.prepare_projection_data",
-                return_value=(kx, bands, procar_data),
-            ),
-            patch("pyvasplot.analysis.projections.project_procar"),
-            patch(
-                "pyvasplot.analysis.projections.make_energy_map",
-                side_effect=make_energy_map,
-            ),
-        ):
-            data, kx_coordinates, ky_coordinates = generate_procar_kxky_map(
-                dft,
-                ek_size=10,
-                kx_interpolation_factor=2,
-                ky_interpolation_factor=2,
-            )
-
-        np.testing.assert_allclose(data, [[2.0, 1.5, 1.0, 1.5, 2.0]] * 5)
-        np.testing.assert_allclose(
-            kx_coordinates,
-            [-1.0, -0.5, 0.0, 0.5, 1.0],
-        )
-        np.testing.assert_allclose(
-            ky_coordinates,
-            [-2.0, -1.0, 0.0, 1.0, 2.0],
-        )
-        self.assertEqual(data.shape, (len(kx_coordinates), len(ky_coordinates)))
-        self.assertEqual(dft.selected_ky, 1)
-
-    def test_ky_spline_is_skipped_without_a_positive_ky_extent(self):
-        dft = Mock()
-        dft.kxky = Mock()
-        dft.selected_ky = 0
-        dft.nky = 2
-        dft.kynorm = 0.0
-        dft.procar.orbitals = ["s"]
-
-        kx = np.array([0.0, 1.0])
-        bands = np.zeros((2, 1))
-        procar_data = np.zeros((2, 1, 1, 1))
-
-        def make_energy_map(dft, *_):
-            return np.full((2, 10), dft.selected_ky + 1.0)
-
-        with (
-            patch(
-                "pyvasplot.analysis.projections.prepare_projection_data",
-                return_value=(kx, bands, procar_data),
-            ),
-            patch("pyvasplot.analysis.projections.project_procar"),
-            patch(
-                "pyvasplot.analysis.projections.make_energy_map",
-                side_effect=make_energy_map,
-            ),
-        ):
-            data, _, ky_coordinates = generate_procar_kxky_map(
-                dft,
-                ek_size=10,
-                kx_mirror=False,
-                ky_mirror=False,
-            )
-
-        self.assertEqual(data.shape, (2, 2))
-        np.testing.assert_allclose(ky_coordinates, [0.0, 0.0])
-
-        with (
-            patch(
-                "pyvasplot.analysis.projections.prepare_projection_data",
-                return_value=(kx, bands, procar_data),
-            ),
-            patch("pyvasplot.analysis.projections.project_procar"),
-            patch(
-                "pyvasplot.analysis.projections.make_energy_map",
-                side_effect=make_energy_map,
-            ),
-            self.assertRaisesRegex(ValueError, "ky coordinates must be strictly increasing"),
-        ):
-            generate_procar_kxky_map(
-                dft,
-                ek_size=10,
-                ky_interpolation_factor=2,
-                kx_mirror=False,
-                ky_mirror=False,
-            )
-
-    def test_ky_interpolation_is_independent_of_kx_interpolation(self):
-        dft = Mock()
-        dft.kxky = Mock()
-        dft.selected_ky = 0
-        dft.nky = 2
-        dft.kynorm = 2.0
-        dft.procar.orbitals = ["s"]
-
-        kx = np.array([0.0, 1.0])
-        bands = np.zeros((2, 1))
-        procar_data = np.zeros((2, 1, 1, 1))
-
-        def make_energy_map(dft, *_):
-            return np.full((2, 10), dft.selected_ky + 1.0)
-
-        with (
-            patch(
-                "pyvasplot.analysis.projections.prepare_projection_data",
-                return_value=(kx, bands, procar_data),
-            ),
-            patch("pyvasplot.analysis.projections.project_procar"),
-            patch(
-                "pyvasplot.analysis.projections.make_energy_map",
-                side_effect=make_energy_map,
-            ),
-        ):
-            data, kx_coordinates, ky_coordinates = generate_procar_kxky_map(
-                dft,
-                ek_size=10,
-                ky_interpolation_factor=2,
-                kx_mirror=False,
-                ky_mirror=False,
-            )
-
-        self.assertEqual(data.shape, (2, 3))
-        np.testing.assert_allclose(kx_coordinates, [0.0, 1.0])
-        np.testing.assert_allclose(ky_coordinates, [0.0, 1.0, 2.0])
-        self.assertEqual(data.shape, (len(kx_coordinates), len(ky_coordinates)))
-
-    def test_map_interpolation_factor_subdivides_each_interval(self):
-        dft = Mock()
-        dft.procar.orbitals = ["s"]
-        kx = np.array([0.0, 1.0, 2.0])
-        bands = np.zeros((3, 1))
-        procar_data = np.zeros((3, 1, 1, 1))
-        procar_map = np.arange(9.0).reshape(3, 3)
-
-        with (
-            patch(
-                "pyvasplot.analysis.projections.prepare_projection_data",
-                return_value=(kx, bands, procar_data),
-            ),
-            patch("pyvasplot.analysis.projections.project_procar"),
-            patch(
-                "pyvasplot.analysis.projections.make_energy_map",
-                return_value=procar_map,
-            ),
-        ):
-            data, kx_coordinates, _ = generate_procar_band_map(
-                dft,
-                ek_size=3,
-                k_interpolation_factor=2,
-            )
-
-        self.assertEqual(data.shape, (5, 3))
-        np.testing.assert_allclose(kx_coordinates, [0.0, 0.5, 1.0, 1.5, 2.0])
-
-    def test_band_map_broadens_and_mirrors_along_k(self):
-        dft = Mock()
-        dft.procar.orbitals = ["s"]
-        kx = np.array([0.0, 1.0, 2.0])
-        bands = np.zeros((3, 1))
-        procar_data = np.zeros((3, 1, 1, 1))
-        procar_map = np.array([[1.0], [0.0], [0.0]])
-
-        with (
-            patch(
-                "pyvasplot.analysis.projections.prepare_projection_data",
-                return_value=(kx, bands, procar_data),
-            ),
-            patch("pyvasplot.analysis.projections.project_procar"),
-            patch(
-                "pyvasplot.analysis.projections.make_energy_map",
-                return_value=procar_map,
-            ),
-        ):
-            narrow_map, _, _ = generate_procar_band_map(
-                dft,
-                ek_size=1,
-                k_interpolation_factor=1,
-                band_k_width=0.01,
-            )
-            broad_map, _, _ = generate_procar_band_map(
-                dft,
-                ek_size=1,
-                k_interpolation_factor=1,
-                band_k_width=1.0,
-            )
-            mirrored_map, mirrored_kx, _ = generate_procar_band_map(
-                dft,
-                ek_size=1,
-                k_interpolation_factor=1,
-                band_k_width=1.0,
-                k_mirror=True,
-            )
-
-        self.assertGreater(broad_map[1, 0], narrow_map[1, 0])
-        np.testing.assert_allclose(mirrored_kx, [-2.0, -1.0, 0.0, 1.0, 2.0])
-        np.testing.assert_allclose(
-            mirrored_map[:, 0],
-            np.concatenate((broad_map[:0:-1, 0], broad_map[:, 0])),
-        )
-
-    def test_map_generators_reject_non_positive_or_non_integer_factors(self):
-        for factor in (0, -1, 1.5, True):
-            with (
-                self.subTest(generator="generate_procar_map", factor=factor),
-                self.assertRaisesRegex(
-                    ValueError,
-                    "k_interpolation_factor must be a positive integer",
-                ),
-            ):
-                generate_procar_band_map(
-                    Mock(),
-                    k_interpolation_factor=factor,
-                )
-
-            with (
-                self.subTest(
-                    generator="kx_interpolation_factor",
-                    factor=factor,
-                ),
-                self.assertRaisesRegex(
-                    ValueError,
-                    "kx_interpolation_factor must be a positive integer",
-                ),
-            ):
-                generate_procar_kxky_map(
-                    Mock(kxky=Mock()),
-                    kx_interpolation_factor=factor,
-                )
-
-            with (
-                self.subTest(
-                    generator="ky_interpolation_factor",
-                    factor=factor,
-                ),
-                self.assertRaisesRegex(
-                    ValueError,
-                    "ky_interpolation_factor must be a positive integer",
-                ),
-            ):
-                generate_procar_kxky_map(
-                    Mock(kxky=Mock()),
-                    ky_interpolation_factor=factor,
-                )
+        self.assertEqual(self.dft.selected_ky, 1)
 
 
 class TestMirrorKxkyMap(unittest.TestCase):

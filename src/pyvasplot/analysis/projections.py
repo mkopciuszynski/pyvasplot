@@ -50,12 +50,12 @@ __all__ = [
     "N_K_POINTS",
     "BandMap",
     "KxKyMap",
+    "_lorentzian",
     "compute_band_map",
     "compute_kxky_map",
     "generate_procar_band_map",
     "generate_procar_bands",
     "generate_procar_kxky_map",
-    "_lorentzian",
     "mirror_kxky_map",
     "prepare_projection_data",
     "project_procar",
@@ -181,9 +181,13 @@ def _lorentzian(
 
 def _make_fine_k_grid(k: NDArray, n_points: int) -> NDArray:
     """Uniform grid with ``n_points`` points from ``k[0]`` to ``k[-1]``."""
-    if isinstance(n_points, bool) or int(n_points) < 2:
+    if (
+        isinstance(n_points, bool)
+        or not isinstance(n_points, (int, np.integer))
+        or n_points < 2
+    ):
         raise ValueError("The number of k points must be an integer of at least 2.")
-    return np.linspace(k[0], k[-1], int(n_points))
+    return np.linspace(k[0], k[-1], n_points)
 
 
 def _interpolate_band_energies(
@@ -352,8 +356,8 @@ def compute_band_map(
     weights : (nk, nbands) projection weight of each band.
     energy_min, energy_max : energy window of the map (eV).
     n_energy_points : points on the energy axis. Keep the step
-        ``(energy_max - energy_min) / n_energy_points`` below about a quarter
-        of ``energy_broadening``.
+        ``(energy_max - energy_min) / (n_energy_points - 1)`` below about a
+        quarter of ``energy_broadening``.
     energy_broadening : Lorentzian half-width in energy (eV), lifetime-like.
     k_resolution : Gaussian sigma along k (k units), analyzer-like resolution.
         Use 0 for no blur.
@@ -367,9 +371,19 @@ def compute_band_map(
     weights = np.asarray(weights, dtype=float)
 
     _check_common_parameters(energy_broadening, k_resolution)
-    if n_energy_points < 2:
-        raise ValueError("n_energy_points must be at least 2.")
-    if band_energies.shape != weights.shape or band_energies.shape[0] != len(k):
+    if (
+        isinstance(n_energy_points, bool)
+        or not isinstance(n_energy_points, (int, np.integer))
+        or n_energy_points < 2
+    ):
+        raise ValueError("n_energy_points must be an integer of at least 2.")
+    if k.ndim != 1 or len(k) < 2:
+        raise ValueError("k must be a one-dimensional array with at least two points.")
+    if (
+        band_energies.ndim != 2
+        or band_energies.shape != weights.shape
+        or band_energies.shape[0] != len(k)
+    ):
         raise ValueError("band_energies and weights must be (nk, nbands).")
     if not np.all(np.diff(k) > 0):
         raise ValueError(
@@ -427,6 +441,10 @@ def compute_kxky_map(
     weights = np.asarray(weights, dtype=float)
 
     _check_common_parameters(energy_broadening, k_resolution)
+    if kx.ndim != 1 or len(kx) < 2 or ky.ndim != 1 or len(ky) < 2:
+        raise ValueError(
+            "kx and ky must be one-dimensional arrays with at least two points."
+        )
     if band_energies.ndim != 3 or band_energies.shape[:2] != (len(kx), len(ky)):
         raise ValueError("band_energies must have shape (nkx, nky, nbands).")
     if weights.shape != band_energies.shape:

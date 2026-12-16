@@ -16,15 +16,12 @@ from pyvasplot.analysis.projections import (
     generate_procar_band_map,
     generate_procar_kxky_map,
 )
+from pyvasplot.plotting._labels import ENERGY_LABEL, K_LABEL, k_component_label
 from pyvasplot.pyvasp import PyVASP
-from pyvasplot.plotting._labels import K_LABEL, ENERGY_LABEL, k_component_label
 
 # Coarse grid for the scatter plot, so the dots stay readable.
 SCATTER_N_ENERGY_POINTS = 64
 SCATTER_N_K_POINTS = 100
-
-# K_LABEL, ENERGY_LABEL and k_component_label were already used in your
-# plotting module; keep importing them from wherever they live now.
 
 
 def plot_procar_band_map(

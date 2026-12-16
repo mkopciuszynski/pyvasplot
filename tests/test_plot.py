@@ -8,9 +8,13 @@ import numpy as np
 
 from pyvasplot import PyVASP
 from pyvasplot.analysis.kpath import generate_kpath_bands
-from pyvasplot.plotting import plot_bands, plot_kpath, plot_procar_bands
+from pyvasplot.plotting import plot_bands, plot_kpath
 from pyvasplot.plotting.kpath import _reciprocal_lattice_points
-from pyvasplot.plotting.projections import plot_procar_band_map, plot_procar_kxky_map
+from pyvasplot.plotting.projections import (
+    plot_procar_band_map,
+    plot_procar_kxky_map,
+    plot_procar_scatter,
+)
 from pyvasplot.plotting.structure import plot_structure
 
 DATA_DIR = Path(__file__).parent / "data"
@@ -180,14 +184,6 @@ class TestPlot(unittest.TestCase):
         )
         self.assertEqual(ax.get_ylabel(), r"$E - E_F$ (eV)")
 
-    def test_plot_procar_bands_accepts_none_or_empty_selection(self):
-        """Default or empty ion/orbital selections should mean all entries."""
-        ax = plot_procar_bands(self.dft, ions=None, orbitals=None)
-        self.assertIsNotNone(ax)
-
-        ax = plot_procar_bands(self.dft, ions=[], orbitals=[])
-        self.assertIsNotNone(ax)
-
     def test_plot_procar_band_map_forwards_generator_options(self):
         kx = np.linspace(0.0, 1.0, 3)
         energy = np.linspace(-3.0, 1.0, 5)
@@ -199,25 +195,47 @@ class TestPlot(unittest.TestCase):
         ) as generate_map:
             ax = plot_procar_band_map(
                 self.dft,
+                ions=None,
+                orbitals=None,
                 k_mirror=True,
                 k_flip=True,
-                band_e_width=0.2,
-                band_k_width=0.3,
-                k_interpolation_factor=3,
+                energy_broadening=0.2,
+                k_resolution=0.3,
             )
 
-        self.assertEqual(generate_map.call_args.kwargs["k_interpolation_factor"], 3)
+        self.assertIsNone(generate_map.call_args.kwargs["ions"])
+        self.assertIsNone(generate_map.call_args.kwargs["orbitals"])
         self.assertTrue(generate_map.call_args.kwargs["k_mirror"])
         self.assertTrue(generate_map.call_args.kwargs["k_flip"])
-        self.assertEqual(generate_map.call_args.kwargs["band_e_width"], 0.2)
-        self.assertEqual(generate_map.call_args.kwargs["band_k_width"], 0.3)
-        np.testing.assert_array_equal(ax.images[0].get_array(), data.T)
-        np.testing.assert_allclose(
-            ax.images[0].get_extent(),
-            [kx[0], kx[-1], energy[0], energy[-1]],
-        )
+        self.assertEqual(generate_map.call_args.kwargs["energy_broadening"], 0.2)
+        self.assertEqual(generate_map.call_args.kwargs["k_resolution"], 0.3)
+        self.assertEqual(len(ax.collections), 1)
+        self.assertEqual(ax.get_xlabel(), r"$k$")
+        self.assertEqual(ax.get_ylabel(), r"$E - E_F$ (eV)")
 
-    def test_plot_procar_kxky_forwards_both_interpolation_factors(self):
+    def test_plot_procar_scatter_filters_and_scales_projection_dots(self):
+        k = np.array([0.0, 1.0])
+        energy = np.array([-1.0, 0.0, 1.0])
+        intensity = np.array([[0.0, 0.1, 0.2], [0.4, 0.5, 0.6]])
+
+        with patch(
+            "pyvasplot.plotting.projections.generate_procar_band_map",
+            return_value=(intensity, k, energy),
+        ):
+            ax = plot_procar_scatter(
+                self.dft,
+                min_intensity=0.2,
+                size_scale=10.0,
+                c="red",
+            )
+
+        points = ax.collections[0]
+        np.testing.assert_allclose(
+            points.get_offsets(), [[1.0, -1.0], [1.0, 0.0], [1.0, 1.0]]
+        )
+        np.testing.assert_allclose(points.get_sizes(), [2.0, 3.0, 4.0])
+
+    def test_plot_procar_kxky_forwards_map_options(self):
         kx = np.linspace(0.0, 1.0, 3)
         ky = np.linspace(0.0, 1.0, 4)
         data = np.ones((len(kx), len(ky)))
@@ -230,20 +248,16 @@ class TestPlot(unittest.TestCase):
                 self.dft,
                 kx_norm=1.0,
                 ky_norm=1.0,
-                kx_interpolation_factor=2,
-                ky_interpolation_factor=3,
+                energy_cut=-0.2,
+                energy_broadening=0.3,
+                k_resolution=0.04,
                 kx_mirror=False,
                 ky_mirror=False,
             )
 
-        self.assertEqual(
-            generate_map.call_args.kwargs["kx_interpolation_factor"],
-            2,
-        )
-        self.assertEqual(
-            generate_map.call_args.kwargs["ky_interpolation_factor"],
-            3,
-        )
+        self.assertEqual(generate_map.call_args.kwargs["energy_cut"], -0.2)
+        self.assertEqual(generate_map.call_args.kwargs["energy_broadening"], 0.3)
+        self.assertEqual(generate_map.call_args.kwargs["k_resolution"], 0.04)
         self.assertFalse(generate_map.call_args.kwargs["kx_mirror"])
         self.assertFalse(generate_map.call_args.kwargs["ky_mirror"])
 

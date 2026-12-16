@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.6.0
+
+### Added
+- Array-level `compute_band_map` and `compute_kxky_map` APIs, returning `BandMap` and `KxKyMap` results.
+- `generate_procar_bands` for retrieving selected, Fermi-shifted PROCAR band data.
+- Shared spectral-function projection maps with interpolated band energies and weights, Lorentzian energy broadening, and Gaussian k-resolution broadening.
+- Plotting functions for band maps, scatter-style projection maps, and constant-energy kx-ky maps.
+
+### Changed
+- PROCAR band and kx-ky maps now use the same spectral-function algorithm and support ion reduction by sum or mean.
+- kx-ky maps are generated from the full set of ky slices at a requested energy cut, with independent mirroring on each axis.
+
+### Breaking changes
+- `generate_procar_map` and `plot_procar_map` are replaced by `generate_procar_band_map` and `plot_procar_band_map`; `plot_procar_bands` is replaced by `plot_procar_scatter`.
+- The kx-ky plot is now named `plot_procar_kxky_map`; `generate_procar_kxky_map` now returns a `KxKyMap`.
+- `band_e_width` and `band_k_width` are replaced by `energy_broadening` and `k_resolution`. Interpolation-factor options are replaced by analysis grid-point counts; plotting uses fixed grid sizes.
+
 ## v0.5.0 - unreleased (alpha)
 
 This is a pre-release; pyvasplot remains in alpha.
