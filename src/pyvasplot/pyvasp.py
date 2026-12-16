@@ -162,6 +162,11 @@ class PyVASP:
         return self._data.kpoints
 
     @property
+    def kx(self) -> NDArray:
+        kx = np.linspace(0.0, self.knorm, self.nkpoints)
+        return kx
+
+    @property
     def structure(self) -> IStructure:
         if self._data is None or self._data.structure is None:
             raise RuntimeError("Structure has not been loaded.")

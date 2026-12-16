@@ -137,6 +137,8 @@ def project_procar(
         return np.mean(selected_data, axis=2)
     raise ValueError("ion_reduction must be 'sum' or 'mean'")
 
+from scipy.interpolate import CubicSpline, interp1d
+
 
 def make_energy_map(
     dft: PyVASP,
@@ -147,27 +149,34 @@ def make_energy_map(
     e_max: float,
     e_size: int,
     band_e_width: float,
+    kx_out: NDArray | None = None,
 ) -> NDArray:
-    """Convert discrete bands into a Lorentzian-broadened map."""
+    """Convert discrete bands into a Lorentzian-broadened E(k) map.
+
+    Bands are interpolated in k (cubic spline) and projection weights are
+    interpolated linearly onto ``kx_out`` *before* the energy broadening is
+    applied, so steep bands stay continuous. If ``kx_out`` is None, the
+    original ``kx`` grid is used. Returns ``map[k_index, energy_index]``.
+    """
     if not np.isfinite(band_e_width) or band_e_width <= 0:
         raise ValueError("band_e_width must be greater than zero.")
 
     energy_vec = np.linspace(e_min, e_max, e_size)
-    result = np.zeros((len(kx), e_size))
     shifted_bands = bands - dft.energy_reference
 
-    
+    if kx_out is None:
+        bands_k, weights_k = shifted_bands, projection
+    else:
+        bands_k = CubicSpline(kx, shifted_bands, axis=0)(kx_out)
+        weights_k = interp1d(kx, projection, kind="linear", axis=0)(kx_out)
 
-    for ik in range(len(kx)):
-        for ib in range(dft.nbands):
-            energy = shifted_bands[ik, ib]
-
-            if e_min < energy < e_max:
-                result[ik, :] += projection[ik, ib] * _lorentz(
-                    energy_vec,
-                    energy,
-                    band_e_width,
-                )
+    result = np.zeros((bands_k.shape[0], e_size))
+    for ib in range(bands_k.shape[1]):
+        result += weights_k[:, ib, np.newaxis] * _lorentz(
+            energy_vec[np.newaxis, :],
+            bands_k[:, ib, np.newaxis],
+            band_e_width,
+        )
 
     return result
 
@@ -261,20 +270,24 @@ def generate_procar_band_map(
         kx.max(),
         (len(kx) - 1) * k_interpolation_factor + 1,
     )
+    procar_map = make_energy_map(
+        dft,
+        kx,
+        bands,
+        projection,
+        e_min,
+        e_max,
+        ek_size,
+        band_e_width,
+        kx_out=kx_interp,
+    )
     k_broadening = _lorentz(
         kx_interp[:, np.newaxis],
-        kx[np.newaxis, :],
+        kx_interp[np.newaxis, :],
         band_k_width,
     )
     k_broadening /= np.sum(k_broadening, axis=1, keepdims=True)
     procar_map_interp = k_broadening @ procar_map
-
-    if k_mirror:
-        procar_map_interp = np.concatenate(
-            (procar_map_interp[:0:-1], procar_map_interp),
-            axis=0,
-        )
-        kx_interp = np.concatenate((-kx_interp[:0:-1], kx_interp))
 
     energy = np.linspace(e_min, e_max, ek_size)
 
