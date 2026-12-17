@@ -53,10 +53,7 @@ class TestComputeSpectralMap(unittest.TestCase):
             expected += weights[:, band, np.newaxis] / (
                 1.0
                 + (
-                    (
-                        energy_axis[np.newaxis, :]
-                        - band_energies[:, band, np.newaxis]
-                    )
+                    (energy_axis[np.newaxis, :] - band_energies[:, band, np.newaxis])
                     / broadening
                 )
                 ** 2
@@ -144,17 +141,11 @@ class TestComputeConstantEnergyMap(unittest.TestCase):
         band_energies = np.array(
             [[[0.0, 0.5], [0.25, -0.5]], [[0.1, 0.3], [0.4, -0.2]]]
         )
-        weights = np.array(
-            [[[1.0, 0.5], [0.25, 2.0]], [[0.6, 1.2], [0.8, 0.3]]]
-        )
+        weights = np.array([[[1.0, 0.5], [0.25, 2.0]], [[0.6, 1.2], [0.8, 0.3]]])
         energy = 0.0
         broadening = 0.2
         expected = np.sum(
-            weights
-            / (
-                1.0
-                + ((energy - band_energies) / broadening) ** 2
-            ),
+            weights / (1.0 + ((energy - band_energies) / broadening) ** 2),
             axis=-1,
         )
 

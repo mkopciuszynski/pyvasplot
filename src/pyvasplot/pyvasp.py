@@ -43,7 +43,9 @@ class PyVASP:
         try:
             self.calculation_type = CalculationType(calculation_type)
         except (TypeError, ValueError):
-            raise ValueError(f"Unsupported calculation type: {calculation_type!r}") from None
+            raise ValueError(
+                f"Unsupported calculation type: {calculation_type!r}"
+            ) from None
 
         self.local_dir = Path(local_dir)
         self.local_dir.mkdir(parents=True, exist_ok=True)
@@ -223,7 +225,9 @@ class PyVASP:
         """Number of ions represented in the loaded projection data."""
         nions = self.procar.nions
         if nions is None:
-            raise RuntimeError("Number of ions is unavailable in the loaded PROCAR data.")
+            raise RuntimeError(
+                "Number of ions is unavailable in the loaded PROCAR data."
+            )
         return nions
 
     @property

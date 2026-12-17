@@ -70,6 +70,7 @@ def plot_kpath(
 
     return ax
 
+
 def _reciprocal_lattice_points(
     reciprocal_lattice: NDArray,
     k_limit: float,

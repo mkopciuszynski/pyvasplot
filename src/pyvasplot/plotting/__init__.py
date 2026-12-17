@@ -8,10 +8,10 @@ from pyvasplot.plotting.projections import (
 from pyvasplot.plotting.structure import plot_structure
 
 __all__ = [
-    "plot_kpath",
-    "plot_structure",
     "plot_bands",
-    "plot_fat_bands",
     "plot_constant_energy_map",
+    "plot_fat_bands",
+    "plot_kpath",
     "plot_spectral_map",
+    "plot_structure",
 ]

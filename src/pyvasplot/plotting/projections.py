@@ -115,11 +115,7 @@ def plot_fat_bands(
         k_flip=k_flip,
     )
 
-    visible = (
-        (projection >= projection_cutoff)
-        & (energy >= e_min)
-        & (energy <= e_max)
-    )
+    visible = (projection >= projection_cutoff) & (energy >= e_min) & (energy <= e_max)
     plot_k = k_start + k
     plot_energy = energy
     plot_projection = projection
@@ -146,7 +142,7 @@ def plot_fat_bands(
     ax.scatter(
         k_mesh[selected],
         plot_energy[selected],
-        s=plot_projection[selected] * marker_scale *  100,
+        s=plot_projection[selected] * marker_scale * 100,
         **kwargs,
     )
     ax.set_xlabel(format_axis_label(K_LABEL, K_UNIT if k_norm is None else None))
