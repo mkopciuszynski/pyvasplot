@@ -252,7 +252,7 @@ class TestPlot(unittest.TestCase):
         np.testing.assert_allclose(
             points.get_offsets(), [[1.0, -1.0], [1.0, 0.0], [1.0, 1.0]]
         )
-        np.testing.assert_allclose(points.get_sizes(), [4.0, 5.0, 6.0])
+        np.testing.assert_allclose(points.get_sizes(), [400.0, 500.0, 600.0])
 
     def test_plot_constant_energy_forwards_map_options(self):
         kx = np.linspace(0.0, 1.0, 3)
