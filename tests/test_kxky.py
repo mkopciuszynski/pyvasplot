@@ -5,7 +5,8 @@ from unittest.mock import Mock, call, patch
 
 import numpy as np
 
-from pyvasplot.analysis import generate_procar_kxky_map, mirror_kxky_map
+from pyvasplot.analysis import generate_constant_energy_map
+from pyvasplot.analysis.projections import mirror_kxky_map
 from pyvasplot.io.kxky import _sort_indexed_files, load_kxky
 from pyvasplot.pyvasp import PyVASP
 
@@ -195,7 +196,7 @@ class TestGenerateProcarKxkyMap(unittest.TestCase):
         dft = Mock(kxky=Mock(), nky=1)
 
         with self.assertRaisesRegex(ValueError, "At least two ky slices"):
-            generate_procar_kxky_map(dft)
+            generate_constant_energy_map(dft)
 
     def test_builds_map_and_restores_selected_ky(self):
         selected_indices = []
@@ -214,10 +215,10 @@ class TestGenerateProcarKxkyMap(unittest.TestCase):
                 side_effect=[np.ones((2, 1)), np.ones((2, 1)) * 2],
             ),
         ):
-            result = generate_procar_kxky_map(
+            result = generate_constant_energy_map(
                 self.dft,
-                energy_broadening=1.0,
-                k_resolution=0.0,
+                e_broadening=1.0,
+                k_broadening=0.0,
                 n_kx_points=3,
                 n_ky_points=3,
                 kx_mirror=False,
@@ -247,7 +248,7 @@ class TestGenerateProcarKxkyMap(unittest.TestCase):
                 "kx coordinates must be identical across ky slices",
             ),
         ):
-            generate_procar_kxky_map(self.dft)
+            generate_constant_energy_map(self.dft)
 
         self.assertEqual(self.dft.selected_ky, 1)
 

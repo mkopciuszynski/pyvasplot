@@ -8,16 +8,14 @@ from pymatgen.io.vasp.outputs import Outcar, Procar
 from pymatgen.util.typing import Spin
 
 from pyvasplot import PyVASP
-from pyvasplot.analysis import (
-    _orbital_indices_for,
-    compute_band_map,
-    compute_kxky_map,
-    prepare_projection_data,
-    project_procar,
-)
 from pyvasplot.analysis.projections import (
     _broaden_bands_at_energy,
     _broaden_bands_in_energy,
+    _orbital_indices_for,
+    compute_constant_energy_map,
+    compute_spectral_map,
+    prepare_projection_data,
+    project_procar,
 )
 
 DATA_DIR = Path(__file__).parent / "data"
@@ -43,7 +41,7 @@ EXPECTED_PROJECTIONS = {
 }
 
 
-class TestComputeBandMap(unittest.TestCase):
+class TestComputeSpectralMap(unittest.TestCase):
     def test_broadens_each_band_with_its_projection_weight(self):
         band_energies = np.array([[0.0, 0.5], [0.25, -0.5]])
         weights = np.array([[1.0, 0.5], [0.25, 2.0]])
@@ -74,15 +72,15 @@ class TestComputeBandMap(unittest.TestCase):
         np.testing.assert_allclose(actual, expected)
 
     def test_interpolates_bands_before_broadening_and_mirrors_k(self):
-        result = compute_band_map(
+        result = compute_spectral_map(
             k=np.array([0.0, 1.0]),
             band_energies=np.array([[0.0], [1.0]]),
             weights=np.ones((2, 1)),
-            energy_min=-1.0,
-            energy_max=1.0,
+            e_min=-1.0,
+            e_max=1.0,
             n_energy_points=3,
-            energy_broadening=1.0,
-            k_resolution=0.0,
+            e_broadening=1.0,
+            k_broadening=0.0,
             n_k_points=3,
             k_mirror=True,
         )
@@ -95,15 +93,15 @@ class TestComputeBandMap(unittest.TestCase):
         np.testing.assert_allclose(result.energy, [-1.0, 0.0, 1.0])
 
     def test_clips_interpolated_projection_weights_to_nonnegative(self):
-        result = compute_band_map(
+        result = compute_spectral_map(
             k=np.array([0.0, 1.0]),
             band_energies=np.zeros((2, 1)),
             weights=np.array([[-1.0], [1.0]]),
-            energy_min=0.0,
-            energy_max=0.0,
+            e_min=0.0,
+            e_max=0.0,
             n_energy_points=2,
-            energy_broadening=1.0,
-            k_resolution=0.0,
+            e_broadening=1.0,
+            k_broadening=0.0,
             n_k_points=3,
         )
 
@@ -111,14 +109,14 @@ class TestComputeBandMap(unittest.TestCase):
 
     def test_rejects_mismatched_shapes_and_nonincreasing_k(self):
         with self.assertRaisesRegex(ValueError, "same shape|\\(nk, nbands\\)"):
-            compute_band_map(
+            compute_spectral_map(
                 np.array([0.0, 1.0]),
                 np.zeros((2, 1)),
                 np.zeros((1, 1)),
             )
 
         with self.assertRaisesRegex(ValueError, "strictly increasing"):
-            compute_band_map(
+            compute_spectral_map(
                 np.array([0.0, 0.0]),
                 np.zeros((2, 1)),
                 np.ones((2, 1)),
@@ -126,7 +124,7 @@ class TestComputeBandMap(unittest.TestCase):
 
     def test_rejects_invalid_grid_dimensions(self):
         with self.assertRaisesRegex(ValueError, "integer of at least 2"):
-            compute_band_map(
+            compute_spectral_map(
                 np.array([0.0, 1.0]),
                 np.zeros((2, 1)),
                 np.ones((2, 1)),
@@ -134,14 +132,14 @@ class TestComputeBandMap(unittest.TestCase):
             )
 
         with self.assertRaisesRegex(ValueError, "one-dimensional array"):
-            compute_band_map(
+            compute_spectral_map(
                 np.array([[0.0, 1.0]]),
                 np.zeros((2, 1)),
                 np.ones((2, 1)),
             )
 
 
-class TestComputeKxKyMap(unittest.TestCase):
+class TestComputeConstantEnergyMap(unittest.TestCase):
     def test_broadens_each_band_at_energy_with_its_projection_weight(self):
         band_energies = np.array(
             [[[0.0, 0.5], [0.25, -0.5]], [[0.1, 0.3], [0.4, -0.2]]]
@@ -171,14 +169,14 @@ class TestComputeKxKyMap(unittest.TestCase):
 
     def test_interpolates_and_mirrors_axes_independently(self):
         energies = np.add.outer([0.0, 1.0], [0.0, 1.0])[:, :, np.newaxis]
-        result = compute_kxky_map(
+        result = compute_constant_energy_map(
             kx=np.array([0.0, 1.0]),
             ky=np.array([0.0, 1.0]),
             band_energies=energies,
             weights=np.ones_like(energies),
-            energy_cut=0.0,
-            energy_broadening=1.0,
-            k_resolution=0.0,
+            e_cut=0.0,
+            e_broadening=1.0,
+            k_broadening=0.0,
             n_kx_points=3,
             n_ky_points=3,
             kx_mirror=True,
@@ -194,7 +192,7 @@ class TestComputeKxKyMap(unittest.TestCase):
 
     def test_rejects_mismatched_energy_and_weight_shapes(self):
         with self.assertRaisesRegex(ValueError, "same shape"):
-            compute_kxky_map(
+            compute_constant_energy_map(
                 np.array([0.0, 1.0]),
                 np.array([0.0, 1.0]),
                 np.zeros((2, 2, 1)),

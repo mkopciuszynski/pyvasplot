@@ -1,8 +1,4 @@
-"""PROCAR projection plots (band map, scatter map, kx-ky map).
-
-All plots call the ``generate_*`` functions in ``pyvasplot.analysis.projections``;
-call those directly if you need the arrays instead of a figure.
-"""
+"""Projection plotting functions."""
 
 from __future__ import annotations
 
@@ -12,9 +8,11 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.axes import Axes
 
+from pyvasplot._constants import E_MAX, E_MIN
 from pyvasplot.analysis.projections import (
-    generate_procar_band_map,
-    generate_procar_kxky_map,
+    generate_constant_energy_map,
+    generate_projected_bands,
+    generate_spectral_map,
 )
 from pyvasplot.plotting._labels import (
     ENERGY_LABEL,
@@ -22,38 +20,168 @@ from pyvasplot.plotting._labels import (
     K_LABEL,
     K_UNIT,
     format_axis_label,
+    generate_labels,
     k_component_label,
 )
 from pyvasplot.pyvasp import PyVASP
 
-# Coarse grid for the scatter plot, so the dots stay readable.
-SCATTER_N_ENERGY_POINTS = 64
-SCATTER_N_K_POINTS = 100
+__all__ = [
+    "plot_constant_energy_map",
+    "plot_fat_bands",
+    "plot_spectral_map",
+]
 
 
-def plot_procar_band_map(
+def _apply_k_axis(
     dft: PyVASP,
+    k: np.ndarray,
+    k_norm: float | None,
+    k_section: int | None,
+    k_start: float,
+    k_labels: bool,
+    ax: Axes,
+) -> None:
+    """Set momentum labels and path ticks consistently with ``plot_bands``."""
+    ax.set_xlabel(format_axis_label(K_LABEL, K_UNIT if k_norm is None else None))
+    if k_labels:
+        if dft.calculation_type.is_path:
+            label_positions, labels = generate_labels(dft, k)
+            if k_section is not None:
+                k_labels = False
+            if k_labels:
+                ax.set_xlim(k_start + k.min(), k_start + k.max())
+                if len(label_positions) == len(labels):
+                    ax.set_xticks(
+                        [k_start + position for position in label_positions],
+                        labels,
+                    )
+        else:
+            k_labels = False
+
+
+def plot_fat_bands(
+    dft: PyVASP,
+    *,
     ions: int | Sequence[int] | np.ndarray | None = None,
     orbitals: str | Sequence[str] | None = None,
     k_section: int | None = None,
     k_norm: float | None = None,
     k_flip: bool = False,
     k_mirror: bool = False,
-    energy_min: float = -3.0,
-    energy_max: float = 1.0,
-    energy_broadening: float = 0.04,
-    k_resolution: float = 0.01,
+    k_start: float = 0.0,
+    k_labels: bool = True,
+    e_min: float = E_MIN,
+    e_max: float = E_MAX,
+    projection_cutoff: float = 0.05,
+    marker_scale: float = 200.0,
+    ax: Axes | None = None,
+    **kwargs,
+) -> Axes:
+    """Plot projected bands as scatter dots.
+
+    Dot area is ``projection * marker_scale`` points squared.
+    Points below ``projection_cutoff`` or outside ``[e_min, e_max]`` are omitted.
+    Extra ``kwargs`` are passed to ``ax.scatter``.
+
+    Parameters
+    ----------
+    dft
+        Loaded PyVASP calculation.
+    ions, orbitals
+        Projection selection.
+    k_section, k_norm, k_flip
+        k-axis selection and normalization.
+    k_mirror
+        Plot an additional mirrored copy around k = 0.
+    k_start
+        Starting position of the plotted k-axis.
+    k_labels
+        Show path k-point labels.
+    e_min, e_max
+        Fermi-shifted energy window.
+    projection_cutoff
+        Minimum projection included in the scatter.
+    marker_scale
+        Scatter area multiplier in points squared.
+    ax
+        Matplotlib axes.
+    """
+    k, energy, projection = generate_projected_bands(
+        dft,
+        ions=ions,
+        orbitals=orbitals,
+        k_section=k_section,
+        k_norm=k_norm,
+        k_flip=k_flip,
+    )
+
+    visible = (
+        (projection >= projection_cutoff)
+        & (energy >= e_min)
+        & (energy <= e_max)
+    )
+    plot_k = k_start + k
+    plot_energy = energy
+    plot_projection = projection
+    if k_mirror:
+        plot_k = np.concatenate((plot_k, k_start - k), axis=0)
+        plot_energy = np.concatenate((plot_energy, plot_energy), axis=0)
+        plot_projection = np.concatenate((plot_projection, plot_projection), axis=0)
+
+    k_mesh = np.broadcast_to(plot_k[:, np.newaxis], plot_energy.shape)
+    visible_mesh = np.broadcast_to(
+        visible if not k_mirror else np.concatenate((visible, visible), axis=0),
+        plot_energy.shape,
+    )
+    selected = visible_mesh
+
+    if ax is None:
+        _, ax = plt.subplots(figsize=(4.5, 3))
+
+    kwargs.setdefault("facecolors", "none")
+    kwargs.setdefault("edgecolors", "white")
+    kwargs.setdefault("marker", "o")
+    kwargs.setdefault("linewidth", 0.5)
+
+    ax.scatter(
+        k_mesh[selected],
+        plot_energy[selected],
+        s=plot_projection[selected] * marker_scale,
+        **kwargs,
+    )
+    ax.set_xlabel(format_axis_label(K_LABEL, K_UNIT if k_norm is None else None))
+    ax.set_ylabel(format_axis_label(ENERGY_LABEL, ENERGY_UNIT))
+    ax.set_ylim(e_min, e_max)
+    _apply_k_axis(dft, k, k_norm, k_section, k_start, k_labels, ax)
+    return ax
+
+
+def plot_spectral_map(
+    dft: PyVASP,
+    *,
+    ions: int | Sequence[int] | np.ndarray | None = None,
+    orbitals: str | Sequence[str] | None = None,
+    k_section: int | None = None,
+    k_norm: float | None = None,
+    k_flip: bool = False,
+    k_mirror: bool = False,
+    k_start: float = 0.0,
+    k_labels: bool = True,
+    e_min: float = E_MIN,
+    e_max: float = E_MAX,
+    e_broadening: float = 0.04,
+    k_broadening: float = 0.01,
     cmap: str = "inferno",
     ax: Axes | None = None,
     **kwargs,
 ) -> Axes:
-    """Plot an ARPES-like E(k) map of the PROCAR projection.
+    """Plot an E(k) spectral-intensity map.
 
-    ``energy_broadening`` (eV) is the Lorentzian half-width in energy and
-    ``k_resolution`` the Gaussian sigma along k. Extra ``kwargs`` go to
-    ``pcolormesh`` (e.g. ``vmax``).
+    ``e_broadening`` is the Lorentzian half-width in eV and ``k_broadening``
+    is the Gaussian sigma in k units. Extra ``kwargs`` are passed to
+    ``ax.pcolormesh``.
     """
-    intensity, k, energy = generate_procar_band_map(
+    intensity, k, energy = generate_spectral_map(
         dft,
         ions=ions,
         orbitals=orbitals,
@@ -61,122 +189,72 @@ def plot_procar_band_map(
         k_norm=k_norm,
         k_flip=k_flip,
         k_mirror=k_mirror,
-        energy_min=energy_min,
-        energy_max=energy_max,
-        energy_broadening=energy_broadening,
-        k_resolution=k_resolution,
+        e_min=e_min,
+        e_max=e_max,
+        e_broadening=e_broadening,
+        k_broadening=k_broadening,
     )
-
-    if ax is None:
-        _, ax = plt.subplots()
-
-    kwargs.setdefault("vmin", 0.0)
-    ax.pcolormesh(k, energy, intensity.T, cmap=cmap, shading="auto", **kwargs)
-    ax.set_xlabel(format_axis_label(K_LABEL, K_UNIT if k_norm is None else None))
-    ax.set_ylabel(format_axis_label(ENERGY_LABEL, ENERGY_UNIT))
-    return ax
-
-
-def plot_procar_scatter(
-    dft: PyVASP,
-    ions: int | Sequence[int] | np.ndarray | None = None,
-    orbitals: str | Sequence[str] | None = None,
-    k_section: int | None = None,
-    k_norm: float | None = None,
-    k_mirror: bool = False,
-    k_flip: bool = False,
-    energy_min: float = -3.0,
-    energy_max: float = 1.0,
-    energy_broadening: float = 0.04,
-    k_resolution: float = 0.01,
-    min_intensity: float = 0.01,
-    size_scale: float = 500.0,
-    ax: Axes | None = None,
-    **kwargs,
-) -> Axes:
-    """Scatter-style ARPES map: one dot per (k, E) grid point.
-
-    The dot area is ``(intensity - min_intensity) * size_scale``; points below
-    ``min_intensity`` are not drawn. The grid is deliberately coarse
-    (``SCATTER_N_ENERGY_POINTS`` x ``SCATTER_N_K_POINTS``) so the dots stay readable. Extra
-    ``kwargs`` go to ``scatter``.
-    """
-    intensity, k, energy = generate_procar_band_map(
-        dft,
-        ions=ions,
-        orbitals=orbitals,
-        k_section=k_section,
-        k_norm=k_norm,
-        k_flip=k_flip,
-        k_mirror=k_mirror,
-        energy_min=energy_min,
-        energy_max=energy_max,
-        energy_broadening=energy_broadening,
-        k_resolution=k_resolution,
-        n_energy_points=SCATTER_N_ENERGY_POINTS,
-        n_k_points=SCATTER_N_K_POINTS,
-    )
-
-    k_mat, energy_mat = np.meshgrid(k, energy)
-    sizes = np.clip((intensity.T - min_intensity) * size_scale, 0.0, None)
 
     if ax is None:
         _, ax = plt.subplots(figsize=(6, 4))
 
-    visible = sizes > 0
-    ax.scatter(k_mat[visible], energy_mat[visible], s=sizes[visible], **kwargs)
+    kwargs.setdefault("vmin", 0.0)
+    kwargs.setdefault("rasterized", True)
+    ax.pcolormesh(
+        k_start + k,
+        energy,
+        intensity.T,
+        cmap=cmap,
+        shading="nearest",
+        **kwargs,
+    )
     ax.set_xlabel(format_axis_label(K_LABEL, K_UNIT if k_norm is None else None))
     ax.set_ylabel(format_axis_label(ENERGY_LABEL, ENERGY_UNIT))
+    ax.set_ylim(e_min, e_max)
+    _apply_k_axis(dft, k, k_norm, k_section, k_start, k_labels, ax)
     return ax
 
 
-def plot_procar_kxky_map(
+def plot_constant_energy_map(
     dft: PyVASP,
+    *,
     ions: int | Sequence[int] | np.ndarray | None = None,
     orbitals: str | Sequence[str] | None = None,
     kx_norm: float | None = None,
     ky_norm: float | None = None,
     kx_mirror: bool = False,
     ky_mirror: bool = False,
-    energy_cut: float = 0.0,
-    energy_broadening: float = 0.04,
-    k_resolution: float = 0.01,
+    e_cut: float = 0.0,
+    e_broadening: float = 0.04,
+    k_broadening: float = 0.01,
     cmap: str = "inferno",
     ax: Axes | None = None,
     **kwargs,
 ) -> Axes:
-    """Constant-energy kx-ky map of the PROCAR projection at ``energy_cut`` (eV).
+    """Plot a kx-ky constant-energy intensity map.
 
-    Uses the same spectral-function kernel as ``plot_procar_band_map``, so
-    use the same ``energy_broadening`` and ``k_resolution`` in both for
-    consistent maps. ``kx_mirror`` / ``ky_mirror`` mirror across the zero
-    axes. Extra ``kwargs`` go to ``pcolormesh``.
+    ``e_broadening`` is the Lorentzian half-width in eV and ``k_broadening``
+    is the Gaussian sigma in k units. Extra ``kwargs`` are passed to
+    ``ax.pcolormesh``.
     """
-    intensity, kx, ky = generate_procar_kxky_map(
+    intensity, kx, ky = generate_constant_energy_map(
         dft,
         ions=ions,
         orbitals=orbitals,
         kx_norm=kx_norm,
         ky_norm=ky_norm,
-        energy_cut=energy_cut,
-        energy_broadening=energy_broadening,
-        k_resolution=k_resolution,
         kx_mirror=kx_mirror,
         ky_mirror=ky_mirror,
+        e_cut=e_cut,
+        e_broadening=e_broadening,
+        k_broadening=k_broadening,
     )
 
     if ax is None:
         _, ax = plt.subplots(figsize=(6, 4))
 
     kwargs.setdefault("vmin", 0.0)
-    ax.pcolormesh(
-        kx,
-        ky,
-        intensity.T,
-        cmap=cmap,
-        shading="nearest",
-        **kwargs,
-    )
+    ax.pcolormesh(kx, ky, intensity.T, cmap=cmap, shading="nearest", **kwargs)
     ax.set_aspect("auto")
     ax.set_xlabel(k_component_label("x", normalized=kx_norm is not None))
     ax.set_ylabel(k_component_label("y", normalized=ky_norm is not None))

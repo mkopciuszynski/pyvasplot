@@ -11,9 +11,9 @@ from pyvasplot.analysis.kpath import generate_kpath_bands
 from pyvasplot.plotting import plot_bands, plot_kpath
 from pyvasplot.plotting.kpath import _reciprocal_lattice_points
 from pyvasplot.plotting.projections import (
-    plot_procar_band_map,
-    plot_procar_kxky_map,
-    plot_procar_scatter,
+    plot_constant_energy_map,
+    plot_fat_bands,
+    plot_spectral_map,
 )
 from pyvasplot.plotting.structure import plot_structure
 
@@ -190,61 +190,61 @@ class TestPlot(unittest.TestCase):
 
         self.assertEqual(ax.get_xlabel(), r"$k$")
 
-    def test_plot_procar_band_map_forwards_generator_options(self):
+    def test_plot_spectral_map_forwards_generator_options(self):
         kx = np.linspace(0.0, 1.0, 3)
         energy = np.linspace(-3.0, 1.0, 5)
         data = np.ones((len(kx), len(energy)))
 
         with patch(
-            "pyvasplot.plotting.projections.generate_procar_band_map",
+            "pyvasplot.plotting.projections.generate_spectral_map",
             return_value=(data, kx, energy),
         ) as generate_map:
-            ax = plot_procar_band_map(
+            ax = plot_spectral_map(
                 self.dft,
                 ions=None,
                 orbitals=None,
                 k_mirror=True,
                 k_flip=True,
-                energy_broadening=0.2,
-                k_resolution=0.3,
+                e_broadening=0.2,
+                k_broadening=0.3,
             )
 
         self.assertIsNone(generate_map.call_args.kwargs["ions"])
         self.assertIsNone(generate_map.call_args.kwargs["orbitals"])
         self.assertTrue(generate_map.call_args.kwargs["k_mirror"])
         self.assertTrue(generate_map.call_args.kwargs["k_flip"])
-        self.assertEqual(generate_map.call_args.kwargs["energy_broadening"], 0.2)
-        self.assertEqual(generate_map.call_args.kwargs["k_resolution"], 0.3)
+        self.assertEqual(generate_map.call_args.kwargs["e_broadening"], 0.2)
+        self.assertEqual(generate_map.call_args.kwargs["k_broadening"], 0.3)
         self.assertEqual(len(ax.collections), 1)
         self.assertEqual(ax.get_xlabel(), r"$k$ (1/Å)")
         self.assertEqual(ax.get_ylabel(), r"$E - E_F$ (eV)")
 
-    def test_plot_procar_band_map_omits_dimension_for_normalized_k(self):
+    def test_plot_spectral_map_omits_dimension_for_normalized_k(self):
         k = np.linspace(0.0, 1.0, 3)
         energy = np.linspace(-3.0, 1.0, 5)
         data = np.ones((len(k), len(energy)))
 
         with patch(
-            "pyvasplot.plotting.projections.generate_procar_band_map",
+            "pyvasplot.plotting.projections.generate_spectral_map",
             return_value=(data, k, energy),
         ):
-            ax = plot_procar_band_map(self.dft, k_norm=1.0)
+            ax = plot_spectral_map(self.dft, k_norm=1.0)
 
         self.assertEqual(ax.get_xlabel(), r"$k$")
 
-    def test_plot_procar_scatter_filters_and_scales_projection_dots(self):
+    def test_plot_fat_bands_filters_and_scales_projection_dots(self):
         k = np.array([0.0, 1.0])
-        energy = np.array([-1.0, 0.0, 1.0])
-        intensity = np.array([[0.0, 0.1, 0.2], [0.4, 0.5, 0.6]])
+        energy = np.array([[-1.0, 0.0, 1.0], [-1.0, 0.0, 1.0]])
+        projection = np.array([[0.0, 0.1, 0.19], [0.4, 0.5, 0.6]])
 
         with patch(
-            "pyvasplot.plotting.projections.generate_procar_band_map",
-            return_value=(intensity, k, energy),
+            "pyvasplot.plotting.projections.generate_projected_bands",
+            return_value=(k, energy, projection),
         ):
-            ax = plot_procar_scatter(
+            ax = plot_fat_bands(
                 self.dft,
-                min_intensity=0.2,
-                size_scale=10.0,
+                projection_cutoff=0.2,
+                marker_scale=10.0,
                 c="red",
             )
 
@@ -252,35 +252,35 @@ class TestPlot(unittest.TestCase):
         np.testing.assert_allclose(
             points.get_offsets(), [[1.0, -1.0], [1.0, 0.0], [1.0, 1.0]]
         )
-        np.testing.assert_allclose(points.get_sizes(), [2.0, 3.0, 4.0])
+        np.testing.assert_allclose(points.get_sizes(), [4.0, 5.0, 6.0])
 
-    def test_plot_procar_kxky_forwards_map_options(self):
+    def test_plot_constant_energy_forwards_map_options(self):
         kx = np.linspace(0.0, 1.0, 3)
         ky = np.linspace(0.0, 1.0, 4)
         data = np.ones((len(kx), len(ky)))
 
         with patch(
-            "pyvasplot.plotting.projections.generate_procar_kxky_map",
+            "pyvasplot.plotting.projections.generate_constant_energy_map",
             return_value=(data, kx, ky),
         ) as generate_map:
-            plot_procar_kxky_map(
+            plot_constant_energy_map(
                 self.dft,
                 kx_norm=1.0,
                 ky_norm=1.0,
-                energy_cut=-0.2,
-                energy_broadening=0.3,
-                k_resolution=0.04,
+                e_cut=-0.2,
+                e_broadening=0.3,
+                k_broadening=0.04,
                 kx_mirror=False,
                 ky_mirror=False,
             )
 
-        self.assertEqual(generate_map.call_args.kwargs["energy_cut"], -0.2)
-        self.assertEqual(generate_map.call_args.kwargs["energy_broadening"], 0.3)
-        self.assertEqual(generate_map.call_args.kwargs["k_resolution"], 0.04)
+        self.assertEqual(generate_map.call_args.kwargs["e_cut"], -0.2)
+        self.assertEqual(generate_map.call_args.kwargs["e_broadening"], 0.3)
+        self.assertEqual(generate_map.call_args.kwargs["k_broadening"], 0.04)
         self.assertFalse(generate_map.call_args.kwargs["kx_mirror"])
         self.assertFalse(generate_map.call_args.kwargs["ky_mirror"])
 
-    def test_plot_procar_kxky_mirrors_each_axis_independently(self):
+    def test_plot_constant_energy_mirrors_each_axis_independently(self):
         kx = np.array([0.0, 1.0])
         ky = np.array([0.0, 0.5, 2.0])
         data = np.arange(1, 7).reshape(2, 3)
@@ -288,10 +288,10 @@ class TestPlot(unittest.TestCase):
         mirrored_kx_coordinates = np.array([-1.0, 0.0, 1.0])
 
         with patch(
-            "pyvasplot.plotting.projections.generate_procar_kxky_map",
+            "pyvasplot.plotting.projections.generate_constant_energy_map",
             return_value=(mirrored_kx, mirrored_kx_coordinates, ky),
         ):
-            ax = plot_procar_kxky_map(
+            ax = plot_constant_energy_map(
                 self.dft,
                 kx_norm=1.0,
                 ky_norm=2.0,
@@ -313,10 +313,10 @@ class TestPlot(unittest.TestCase):
         mirrored_ky = np.concatenate((data[:, 1:][:, ::-1], data), axis=1)
         mirrored_ky_coordinates = np.array([-2.0, -1.0, 0.0, 1.0, 2.0])
         with patch(
-            "pyvasplot.plotting.projections.generate_procar_kxky_map",
+            "pyvasplot.plotting.projections.generate_constant_energy_map",
             return_value=(mirrored_ky, kx, mirrored_ky_coordinates),
         ):
-            ax = plot_procar_kxky_map(
+            ax = plot_constant_energy_map(
                 self.dft,
                 kx_norm=1.0,
                 ky_norm=2.0,
@@ -335,25 +335,25 @@ class TestPlot(unittest.TestCase):
             [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5],
         )
 
-    def test_plot_procar_kxky_labels_follow_normalization(self):
+    def test_plot_constant_energy_labels_follow_normalization(self):
         kx = np.array([0.0, 1.0])
         ky = np.array([0.0, 1.0])
         data = np.ones((len(kx), len(ky)))
 
         with patch(
-            "pyvasplot.plotting.projections.generate_procar_kxky_map",
+            "pyvasplot.plotting.projections.generate_constant_energy_map",
             return_value=(data, kx, ky),
         ):
-            ax = plot_procar_kxky_map(self.dft, kx_norm=1.0, ky_norm=1.0)
+            ax = plot_constant_energy_map(self.dft, kx_norm=1.0, ky_norm=1.0)
 
         self.assertEqual(ax.get_xlabel(), r"$k_x$")
         self.assertEqual(ax.get_ylabel(), r"$k_y$")
 
         with patch(
-            "pyvasplot.plotting.projections.generate_procar_kxky_map",
+            "pyvasplot.plotting.projections.generate_constant_energy_map",
             return_value=(data, kx, ky),
         ):
-            ax = plot_procar_kxky_map(self.dft, ky_norm=1.0)
+            ax = plot_constant_energy_map(self.dft, ky_norm=1.0)
 
         self.assertEqual(ax.get_xlabel(), r"$k_x$ (1/Å)")
         self.assertEqual(ax.get_ylabel(), r"$k_y$")

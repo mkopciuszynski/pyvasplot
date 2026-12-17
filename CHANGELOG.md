@@ -3,8 +3,8 @@
 ## v0.6.0
 
 ### Added
-- Array-level `compute_band_map` and `compute_kxky_map` APIs, returning `BandMap` and `KxKyMap` results.
-- `generate_procar_bands` for retrieving selected, Fermi-shifted PROCAR band data.
+- Array-level `compute_spectral_map` and `compute_constant_energy_map` APIs, returning `SpectralMap` and `ConstantEnergyMap` results.
+- `generate_projected_bands` for retrieving selected, Fermi-shifted band data.
 - Shared spectral-function projection maps with interpolated band energies and weights, Lorentzian energy broadening, and Gaussian k-resolution broadening.
 - Plotting functions for band maps, scatter-style projection maps, and constant-energy kx-ky maps.
 
@@ -14,9 +14,8 @@
 - KXKY projection maps use coordinate-aware `pcolormesh` rendering to preserve nonuniform kx/ky grid positions.
 
 ### Breaking changes
-- `generate_procar_map` and `plot_procar_map` are replaced by `generate_procar_band_map` and `plot_procar_band_map`; `plot_procar_bands` is replaced by `plot_procar_scatter`.
-- The kx-ky plot is now named `plot_procar_kxky_map`; `generate_procar_kxky_map` now returns a `KxKyMap`.
-- `band_e_width` and `band_k_width` are replaced by `energy_broadening` and `k_resolution`. Interpolation-factor options are replaced by analysis grid-point counts; plotting uses fixed grid sizes.
+- The projection API uses `plot_fat_bands`, `plot_spectral_map`, and `plot_constant_energy_map`.
+- Spectral analysis uses `e_broadening` and `k_broadening`; fixed fine-grid constants replace interpolation-factor options.
 
 ## v0.5.0 - unreleased (alpha)
 

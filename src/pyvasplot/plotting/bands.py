@@ -4,6 +4,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.axes import Axes
 
+from pyvasplot._constants import E_MAX, E_MIN
 from pyvasplot.analysis.bands import generate_line_bands
 from pyvasplot.analysis.kpath import generate_kpath_bands
 from pyvasplot.plotting._labels import (
@@ -25,8 +26,8 @@ def plot_bands(
     k_flip: bool = False,
     k_start: float = 0.0,
     k_labels: bool = True,
-    e_min: float = -3.0,
-    e_max: float = 1.0,
+    e_min: float = E_MIN,
+    e_max: float = E_MAX,
     ax: Axes | None = None,
     **kwargs,
 ) -> Axes:

@@ -1,4 +1,4 @@
-"""ARPES-like spectral maps from PROCAR projections (``pyvasplot.analysis.projections``).
+"""Spectral maps from projection data (``pyvasplot.analysis.projections``).
 
 Physics
 -------
@@ -7,7 +7,7 @@ k-points, but both are continuous functions of k. The spectral function is
 
     A(k, E) = sum_n  w_n(k) * L(E - E_n(k)),     L(x) = 1 / (1 + (x / Gamma)^2)
 
-with Gamma = ``energy_broadening`` (Lorentzian half-width, lifetime-like).
+with Gamma = ``e_broadening`` (Lorentzian half-width in eV).
 
 Algorithm (shared by the E(k) map and the kx-ky map)
 ----------------------------------------------------
@@ -22,12 +22,11 @@ Algorithm (shared by the E(k) map and the kx-ky map)
      * kx-ky map: A(kx, ky, E_cut) at one energy (a constant-energy cut).
 4. Optionally mirror the map across k = 0 (before blurring, so the blur is
    exact across the symmetry axis).
-5. Blur along k with a Gaussian of width ``k_resolution`` (analyzer angular
-   resolution).
+5. Blur along k with a Gaussian whose sigma is ``k_broadening`` in k units.
 
-Because both maps use the same kernel and the same ``energy_broadening`` and
-``k_resolution``, the E(k) map is a cut of the same A(kx, ky, E) that the
-kx-ky map slices at ``energy_cut``.
+Because both maps use the same kernel and the same ``e_broadening`` and
+``k_broadening``, the E(k) map is a cut of the same A(kx, ky, E) that the
+kx-ky map slices at ``e_cut``.
 
 Each ``compute_*`` function works on plain arrays (easy to test); each
 ``generate_*`` function pulls the arrays out of a ``PyVASP`` object first.
@@ -43,6 +42,7 @@ from numpy.typing import NDArray
 from scipy.interpolate import PchipInterpolator, interp1d
 from scipy.ndimage import gaussian_filter1d
 
+from pyvasplot._constants import E_MAX, E_MIN
 from pyvasplot.analysis.bands import generate_line_bands
 from pyvasplot.analysis.kpath import generate_kpath_bands
 from pyvasplot.pyvasp import PyVASP
@@ -51,31 +51,28 @@ __all__ = [
     "ENERGY_WINDOW",
     "N_ENERGY_POINTS",
     "N_K_POINTS",
-    "BandMap",
-    "KxKyMap",
-    "compute_band_map",
-    "compute_kxky_map",
-    "generate_procar_band_map",
-    "generate_procar_bands",
-    "generate_procar_kxky_map",
-    "mirror_kxky_map",
-    "prepare_projection_data",
-    "project_procar",
+    "ConstantEnergyMap",
+    "SpectralMap",
+    "compute_constant_energy_map",
+    "compute_spectral_map",
+    "generate_constant_energy_map",
+    "generate_projected_bands",
+    "generate_spectral_map",
 ]
 
 
 # Grid sizes (tuned once, rarely worth changing). The energy step should stay
 # below ~1/4 of the energy broadening; the k step below ~|dE/dk|^-1 * broadening.
-N_ENERGY_POINTS = 500  # E(k) map: points on the energy axis
-N_K_POINTS = 400  # points on every fine k axis (k, kx, ky), before mirroring
+N_ENERGY_POINTS = 300
+N_K_POINTS = 500
 
 # Bands that never come within this distance of the plotted energies are
-# ignored (eV). The effective window is at least 10 * energy_broadening, where
+# ignored (eV). The effective window is at least 10 * e_broadening, where
 # a Lorentzian is down to ~1 % of its peak.
 ENERGY_WINDOW = 0.5
 
 
-class BandMap(NamedTuple):
+class SpectralMap(NamedTuple):
     """E(k) map. ``intensity[k_index, energy_index]``; unpack as a tuple."""
 
     intensity: NDArray
@@ -83,7 +80,7 @@ class BandMap(NamedTuple):
     energy: NDArray
 
 
-class KxKyMap(NamedTuple):
+class ConstantEnergyMap(NamedTuple):
     """Constant-energy map. ``intensity[kx_index, ky_index]``; unpack as a tuple."""
 
     intensity: NDArray
@@ -187,9 +184,9 @@ def _make_fine_k_grid(k: NDArray, n_points: int) -> NDArray:
     return np.linspace(k[0], k[-1], n_points)
 
 
-def _selection_half_window(energy_broadening: float) -> float:
+def _selection_half_window(e_broadening: float) -> float:
     """Distance (eV) beyond the plotted energies within which bands are kept."""
-    return max(ENERGY_WINDOW, 10 * energy_broadening)
+    return max(ENERGY_WINDOW, 10 * e_broadening)
 
 
 def _select_bands_in_energy_range(
@@ -237,12 +234,12 @@ def _broaden_bands_in_energy(
     band_energies: NDArray,
     weights: NDArray,
     energy_axis: NDArray,
-    energy_broadening: float,
+    e_broadening: float,
 ) -> NDArray:
     """Sum weighted Lorentzians over bands; return ``[k_index, energy_index]``.
 
     For each band, calculate
-    ``weight * 1 / (1 + ((energy - band_energy) / energy_broadening) ** 2)``
+    ``weight * 1 / (1 + ((energy - band_energy)     / e_broadening) ** 2)``
     across the k and energy axes, then add it to the result. A reusable scratch
     array and in-place operations avoid temporary arrays; Lorentzian tails are
     not truncated.
@@ -255,7 +252,7 @@ def _broaden_bands_in_energy(
             band_energies[:, band, np.newaxis],
             out=scratch,
         )
-        np.divide(scratch, energy_broadening, out=scratch)
+        np.divide(scratch, e_broadening, out=scratch)
         np.square(scratch, out=scratch)
         scratch += 1.0
         np.reciprocal(scratch, out=scratch)
@@ -268,7 +265,7 @@ def _broaden_bands_at_energy(
     band_energies: NDArray,
     weights: NDArray,
     energy: float,
-    energy_broadening: float,
+    e_broadening: float,
 ) -> NDArray:
     """Sum weighted Lorentzians at one energy over the last (band) axis.
 
@@ -277,7 +274,7 @@ def _broaden_bands_at_energy(
     """
     scratch = np.empty_like(band_energies, dtype=float)
     np.subtract(energy, band_energies, out=scratch)
-    np.divide(scratch, energy_broadening, out=scratch)
+    np.divide(scratch, e_broadening, out=scratch)
     np.square(scratch, out=scratch)
     scratch += 1.0
     np.reciprocal(scratch, out=scratch)
@@ -356,65 +353,65 @@ def mirror_kxky_map(
 def _blur_along_k(
     intensity: NDArray,
     k: NDArray,
-    k_resolution: float,
+    k_broadening: float,
     axis: int = 0,
 ) -> NDArray:
-    """Gaussian blur along ``axis``; ``k_resolution`` is sigma in k units."""
-    if k_resolution <= 0:
+    """Gaussian blur along ``axis``; ``k_broadening`` is sigma in k units."""
+    if k_broadening <= 0:
         return intensity
     k_step = k[1] - k[0]
     return gaussian_filter1d(
-        intensity, sigma=k_resolution / k_step, axis=axis, mode="nearest"
+        intensity, sigma=k_broadening / k_step, axis=axis, mode="nearest"
     )
 
 
-def _check_common_parameters(energy_broadening: float, k_resolution: float) -> None:
-    if not np.isfinite(energy_broadening) or energy_broadening <= 0:
-        raise ValueError("energy_broadening must be greater than zero.")
-    if not np.isfinite(k_resolution) or k_resolution < 0:
-        raise ValueError("k_resolution must be zero or greater.")
+def _check_common_parameters(e_broadening: float, k_broadening: float) -> None:
+    if not np.isfinite(e_broadening) or e_broadening <= 0:
+        raise ValueError("e_broadening must be greater than zero.")
+    if not np.isfinite(k_broadening) or k_broadening < 0:
+        raise ValueError("k_broadening must be zero or greater.")
 
 
 # ====================================================== E(k) map: array level
-def compute_band_map(
+def compute_spectral_map(
     k: NDArray,
     band_energies: NDArray,
     weights: NDArray,
-    energy_min: float = -3.0,
-    energy_max: float = 1.0,
+    e_min: float = E_MIN,
+    e_max: float = E_MAX,
     n_energy_points: int = N_ENERGY_POINTS,
-    energy_broadening: float = 0.04,
-    k_resolution: float = 0.01,
+    e_broadening: float = 0.04,
+    k_broadening: float = 0.01,
     n_k_points: int = N_K_POINTS,
     k_mirror: bool = False,
-) -> BandMap:
-    """Compute an ARPES-like E(k) intensity map from arrays only.
+) -> SpectralMap:
+    """Compute an E(k) intensity map from arrays only.
 
     Bands that never come within ``ENERGY_WINDOW`` (at least ten broadenings)
-    of ``[energy_min, energy_max]`` are ignored before interpolation.
+    of ``[e_min, e_max]`` are ignored before interpolation.
 
     Parameters
     ----------
     k : (nk,) strictly increasing k coordinates.
     band_energies : (nk, nbands) energies, already relative to the Fermi level.
     weights : (nk, nbands) projection weight of each band.
-    energy_min, energy_max : energy window of the map (eV).
+    e_min, e_max : energy window of the map (eV).
     n_energy_points : points on the energy axis. Keep the step
-        ``(energy_max - energy_min) / (n_energy_points - 1)`` below about a
-        quarter of ``energy_broadening``.
-    energy_broadening : Lorentzian half-width in energy (eV), lifetime-like.
-    k_resolution : Gaussian sigma along k (k units), analyzer-like resolution.
+        ``(e_max - e_min) / (n_energy_points - 1)`` below about a
+        quarter of ``e_broadening``.
+    e_broadening : Lorentzian half-width in eV.
+    k_broadening : Gaussian sigma along k (k units).
         Use 0 for no blur.
     n_k_points : points on the fine k axis, before mirroring. Increase it if
         steep bands look dotted; the spacing should satisfy
-        ``|dE/dk| * dk < energy_broadening``.
+        ``|dE/dk| * dk < e_broadening``.
     k_mirror : mirror the map to negative k (k must start at 0).
     """
     k = np.asarray(k, dtype=float)
     band_energies = np.asarray(band_energies, dtype=float)
     weights = np.asarray(weights, dtype=float)
 
-    _check_common_parameters(energy_broadening, k_resolution)
+    _check_common_parameters(e_broadening, k_broadening)
     if (
         isinstance(n_energy_points, bool)
         or not isinstance(n_energy_points, (int, np.integer))
@@ -434,16 +431,16 @@ def compute_band_map(
             "k must be strictly increasing (compute path segments separately)."
         )
 
-    half_window = _selection_half_window(energy_broadening)
+    half_window = _selection_half_window(e_broadening)
     band_energies, weights = _select_bands_in_energy_range(
         band_energies,
         weights,
-        energy_min - half_window,
-        energy_max + half_window,
+        e_min - half_window,
+        e_max + half_window,
     )
 
     k_fine = _make_fine_k_grid(k, n_k_points)
-    energy_axis = np.linspace(energy_min, energy_max, n_energy_points)
+    energy_axis = np.linspace(e_min, e_max, n_energy_points)
 
     if band_energies.shape[1] == 0:  # no band near the window: empty map
         intensity = np.zeros((len(k_fine), n_energy_points))
@@ -451,35 +448,35 @@ def compute_band_map(
         energies_fine = _interpolate_band_energies(k, band_energies, k_fine)
         weights_fine = _interpolate_band_weights(k, weights, k_fine)
         intensity = _broaden_bands_in_energy(
-            energies_fine, weights_fine, energy_axis, energy_broadening
+            energies_fine, weights_fine, energy_axis, e_broadening
         )
 
     if k_mirror:  # before the blur, so the blur is exact across k = 0
         intensity, k_fine = mirror_around_zero(intensity, k_fine)
 
-    intensity = _blur_along_k(intensity, k_fine, k_resolution)
-    return BandMap(intensity, k_fine, energy_axis)
+    intensity = _blur_along_k(intensity, k_fine, k_broadening)
+    return SpectralMap(intensity, k_fine, energy_axis)
 
 
 # ===================================================== kx-ky map: array level
-def compute_kxky_map(
+def compute_constant_energy_map(
     kx: NDArray,
     ky: NDArray,
     band_energies: NDArray,
     weights: NDArray,
-    energy_cut: float = 0.0,
-    energy_broadening: float = 0.04,
-    k_resolution: float = 0.01,
+    e_cut: float = 0.0,
+    e_broadening: float = 0.04,
+    k_broadening: float = 0.01,
     n_kx_points: int = N_K_POINTS,
     n_ky_points: int = N_K_POINTS,
     kx_mirror: bool = True,
     ky_mirror: bool = True,
-) -> KxKyMap:
+) -> ConstantEnergyMap:
     """Compute a constant-energy map A(kx, ky, E_cut) from arrays only.
 
-    Same kernel as ``compute_band_map``, evaluated at the single energy
-    ``energy_cut`` on a 2D k grid. Bands that never come within
-    ``ENERGY_WINDOW`` (at least ten broadenings) of ``energy_cut`` are ignored
+    Same kernel as ``compute_spectral_map``, evaluated at the single energy
+    ``e_cut`` on a 2D k grid. Bands that never come within
+    ``ENERGY_WINDOW`` (at least ten broadenings) of ``e_cut`` are ignored
     before interpolation.
 
     Parameters
@@ -487,8 +484,8 @@ def compute_kxky_map(
     kx, ky : strictly increasing coordinates; both start at 0 if mirrored.
     band_energies : (nkx, nky, nbands) energies relative to the Fermi level.
     weights : (nkx, nky, nbands) projection weights.
-    energy_cut : energy of the constant-energy cut (eV).
-    energy_broadening, k_resolution : see ``compute_band_map``.
+    e_cut : energy of the constant-energy cut (eV).
+    e_broadening, k_broadening : see ``compute_spectral_map``.
     n_kx_points, n_ky_points : fine-grid points per axis, before mirroring.
     kx_mirror, ky_mirror : mirror across the kx = 0 / ky = 0 axes.
     """
@@ -497,7 +494,7 @@ def compute_kxky_map(
     band_energies = np.asarray(band_energies, dtype=float)
     weights = np.asarray(weights, dtype=float)
 
-    _check_common_parameters(energy_broadening, k_resolution)
+    _check_common_parameters(e_broadening, k_broadening)
     if kx.ndim != 1 or len(kx) < 2 or ky.ndim != 1 or len(ky) < 2:
         raise ValueError(
             "kx and ky must be one-dimensional arrays with at least two points."
@@ -512,12 +509,12 @@ def compute_kxky_map(
     kx_fine = _make_fine_k_grid(kx, n_kx_points)
     ky_fine = _make_fine_k_grid(ky, n_ky_points)
 
-    half_window = _selection_half_window(energy_broadening)
+    half_window = _selection_half_window(e_broadening)
     band_energies, weights = _select_bands_in_energy_range(
         band_energies,
         weights,
-        energy_cut - half_window,
-        energy_cut + half_window,
+        e_cut - half_window,
+        e_cut + half_window,
     )
 
     if band_energies.shape[-1] == 0:  # no band near the cut: empty map
@@ -530,7 +527,7 @@ def compute_kxky_map(
         weights_fine = _interpolate_band_weights(ky, weights_fine, ky_fine, axis=1)
 
         intensity = _broaden_bands_at_energy(
-            energies_fine, weights_fine, energy_cut, energy_broadening
+            energies_fine, weights_fine, e_cut, e_broadening
         )
 
     if kx_mirror or ky_mirror:  # before the blur, so it is exact across the axes
@@ -538,13 +535,13 @@ def compute_kxky_map(
             intensity, kx_fine, ky_fine, kx_mirror=kx_mirror, ky_mirror=ky_mirror
         )
 
-    intensity = _blur_along_k(intensity, kx_fine, k_resolution, axis=0)
-    intensity = _blur_along_k(intensity, ky_fine, k_resolution, axis=1)
-    return KxKyMap(intensity, kx_fine, ky_fine)
+    intensity = _blur_along_k(intensity, kx_fine, k_broadening, axis=0)
+    intensity = _blur_along_k(intensity, ky_fine, k_broadening, axis=1)
+    return ConstantEnergyMap(intensity, kx_fine, ky_fine)
 
 
 # ================================================== PyVASP-level: E(k) bands
-def _generate_procar_band_data(
+def _generate_projected_band_data(
     dft: PyVASP,
     ions: int | Sequence[int] | np.ndarray | None = None,
     orbitals: str | Sequence[str] | None = None,
@@ -570,8 +567,9 @@ def _generate_procar_band_data(
     return kx, bands - dft.energy_reference, projection
 
 
-def generate_procar_bands(
+def generate_projected_bands(
     dft: PyVASP,
+    *,
     ions: int | Sequence[int] | np.ndarray | None = None,
     orbitals: str | Sequence[str] | None = None,
     k_section: int | None = None,
@@ -579,7 +577,7 @@ def generate_procar_bands(
     k_flip: bool = False,
 ) -> tuple[NDArray, NDArray, NDArray]:
     """Return k coordinates, Fermi-shifted band energies, and PROCAR weights."""
-    return _generate_procar_band_data(
+    return _generate_projected_band_data(
         dft,
         ions=ions,
         orbitals=orbitals,
@@ -589,8 +587,9 @@ def generate_procar_bands(
     )
 
 
-def generate_procar_band_map(
+def generate_spectral_map(
     dft: PyVASP,
+    *,
     ions: int | Sequence[int] | np.ndarray | None = None,
     orbitals: str | Sequence[str] | None = None,
     ion_reduction: Literal["sum", "mean"] = "mean",
@@ -598,20 +597,21 @@ def generate_procar_band_map(
     k_norm: float | None = None,
     k_flip: bool = False,
     k_mirror: bool = False,
-    energy_min: float = -3.0,
-    energy_max: float = 1.0,
+    e_min: float = E_MIN,
+    e_max: float = E_MAX,
+    e_broadening: float = 0.04,
+    k_broadening: float = 0.01,
     n_energy_points: int = N_ENERGY_POINTS,
-    energy_broadening: float = 0.04,
-    k_resolution: float = 0.01,
     n_k_points: int = N_K_POINTS,
-) -> BandMap:
+) -> SpectralMap:
     """E(k) map of the PROCAR projection onto selected ions and orbitals.
 
-    Returns ``BandMap(intensity, k, energy)`` with
-    ``intensity[k_index, energy_index]``. See ``compute_band_map`` for the
-    meaning of the broadening and resolution parameters.
+    Returns ``SpectralMap(intensity, k, energy)`` with
+    ``intensity[k_index, energy_index]``.
+    ``e_broadening`` is a Lorentzian half-width in eV and ``k_broadening``
+    is a Gaussian sigma in k units.
     """
-    k, energies, weights = _generate_procar_band_data(
+    k, energies, weights = _generate_projected_band_data(
         dft,
         ions=ions,
         orbitals=orbitals,
@@ -620,15 +620,15 @@ def generate_procar_band_map(
         k_norm=k_norm,
         k_flip=k_flip,
     )
-    return compute_band_map(
+    return compute_spectral_map(
         k,
         energies,
         weights,
-        energy_min=energy_min,
-        energy_max=energy_max,
+        e_min=e_min,
+        e_max=e_max,
         n_energy_points=n_energy_points,
-        energy_broadening=energy_broadening,
-        k_resolution=k_resolution,
+        e_broadening=e_broadening,
+        k_broadening=k_broadening,
         n_k_points=n_k_points,
         k_mirror=k_mirror,
     )
@@ -675,27 +675,29 @@ def _collect_kxky_slices(
     )
 
 
-def generate_procar_kxky_map(
+def generate_constant_energy_map(
     dft: PyVASP,
+    *,
     ions: int | Sequence[int] | np.ndarray | None = None,
     orbitals: str | Sequence[str] | None = None,
     ion_reduction: Literal["sum", "mean"] = "mean",
     kx_norm: float | None = None,
     ky_norm: float | None = None,
-    energy_cut: float = 0.0,
-    energy_broadening: float = 0.04,
-    k_resolution: float = 0.01,
+    e_cut: float = 0.0,
+    e_broadening: float = 0.04,
+    k_broadening: float = 0.01,
     n_kx_points: int = N_K_POINTS,
     n_ky_points: int = N_K_POINTS,
     kx_mirror: bool = True,
     ky_mirror: bool = True,
-) -> KxKyMap:
+) -> ConstantEnergyMap:
     """Constant-energy kx-ky map of the PROCAR projection.
 
-    Returns ``KxKyMap(intensity, kx, ky)`` with ``intensity[kx_index, ky_index]``
-    (usable as an xarray ``DataArray`` with dims ``("kx", "ky")``). The ky
+    Returns ``ConstantEnergyMap(intensity, kx, ky)`` with
+    ``intensity[kx_index, ky_index]``. The ky
     slices are assumed to be uniformly spaced from 0 to ``ky_norm`` (or
-    ``dft.kynorm``). See ``compute_kxky_map`` for the parameters.
+    ``dft.kynorm``). ``e_broadening`` is a Lorentzian half-width in eV and
+    ``k_broadening`` is a Gaussian sigma in k units.
     """
     if dft.kxky is None:
         raise RuntimeError("KXKY data has not been loaded.")
@@ -708,14 +710,14 @@ def generate_procar_kxky_map(
     ky_extent = ky_norm if ky_norm is not None else dft.kynorm
     ky = np.linspace(0.0, ky_extent, dft.nky)
 
-    return compute_kxky_map(
+    return compute_constant_energy_map(
         kx,
         ky,
         bands,
         weights,
-        energy_cut=energy_cut,
-        energy_broadening=energy_broadening,
-        k_resolution=k_resolution,
+        e_cut=e_cut,
+        e_broadening=e_broadening,
+        k_broadening=k_broadening,
         n_kx_points=n_kx_points,
         n_ky_points=n_ky_points,
         kx_mirror=kx_mirror,
