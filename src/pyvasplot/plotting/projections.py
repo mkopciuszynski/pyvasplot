@@ -16,7 +16,14 @@ from pyvasplot.analysis.projections import (
     generate_procar_band_map,
     generate_procar_kxky_map,
 )
-from pyvasplot.plotting._labels import ENERGY_LABEL, K_LABEL, k_component_label
+from pyvasplot.plotting._labels import (
+    ENERGY_LABEL,
+    ENERGY_UNIT,
+    K_LABEL,
+    K_UNIT,
+    format_axis_label,
+    k_component_label,
+)
 from pyvasplot.pyvasp import PyVASP
 
 # Coarse grid for the scatter plot, so the dots stay readable.
@@ -65,8 +72,8 @@ def plot_procar_band_map(
 
     kwargs.setdefault("vmin", 0.0)
     ax.pcolormesh(k, energy, intensity.T, cmap=cmap, shading="auto", **kwargs)
-    ax.set_xlabel(K_LABEL)
-    ax.set_ylabel(ENERGY_LABEL)
+    ax.set_xlabel(format_axis_label(K_LABEL, K_UNIT if k_norm is None else None))
+    ax.set_ylabel(format_axis_label(ENERGY_LABEL, ENERGY_UNIT))
     return ax
 
 
@@ -118,8 +125,8 @@ def plot_procar_scatter(
 
     visible = sizes > 0
     ax.scatter(k_mat[visible], energy_mat[visible], s=sizes[visible], **kwargs)
-    ax.set_xlabel(K_LABEL)
-    ax.set_ylabel(ENERGY_LABEL)
+    ax.set_xlabel(format_axis_label(K_LABEL, K_UNIT if k_norm is None else None))
+    ax.set_ylabel(format_axis_label(ENERGY_LABEL, ENERGY_UNIT))
     return ax
 
 

@@ -183,6 +183,12 @@ class TestPlot(unittest.TestCase):
             (-50, 50),
         )
         self.assertEqual(ax.get_ylabel(), r"$E - E_F$ (eV)")
+        self.assertEqual(ax.get_xlabel(), r"$k$ (1/Å)")
+
+    def test_plot_bands_omits_k_unit_when_normalized(self):
+        ax = plot_bands(self.dft, k_section=0, k_norm=1.0)
+
+        self.assertEqual(ax.get_xlabel(), r"$k$")
 
     def test_plot_procar_band_map_forwards_generator_options(self):
         kx = np.linspace(0.0, 1.0, 3)
@@ -210,8 +216,21 @@ class TestPlot(unittest.TestCase):
         self.assertEqual(generate_map.call_args.kwargs["energy_broadening"], 0.2)
         self.assertEqual(generate_map.call_args.kwargs["k_resolution"], 0.3)
         self.assertEqual(len(ax.collections), 1)
-        self.assertEqual(ax.get_xlabel(), r"$k$")
+        self.assertEqual(ax.get_xlabel(), r"$k$ (1/Å)")
         self.assertEqual(ax.get_ylabel(), r"$E - E_F$ (eV)")
+
+    def test_plot_procar_band_map_omits_dimension_for_normalized_k(self):
+        k = np.linspace(0.0, 1.0, 3)
+        energy = np.linspace(-3.0, 1.0, 5)
+        data = np.ones((len(k), len(energy)))
+
+        with patch(
+            "pyvasplot.plotting.projections.generate_procar_band_map",
+            return_value=(data, k, energy),
+        ):
+            ax = plot_procar_band_map(self.dft, k_norm=1.0)
+
+        self.assertEqual(ax.get_xlabel(), r"$k$")
 
     def test_plot_procar_scatter_filters_and_scales_projection_dots(self):
         k = np.array([0.0, 1.0])

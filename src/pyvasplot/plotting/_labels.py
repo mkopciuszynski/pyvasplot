@@ -5,13 +5,22 @@ from numpy.typing import NDArray
 
 from pyvasplot.pyvasp import PyVASP
 
-ENERGY_LABEL = r"$E - E_F$ (eV)"
+ENERGY_LABEL = r"$E - E_F$"
+ENERGY_UNIT = "eV"
 K_LABEL = r"$k$"
+K_UNIT = "1/Å"
 
 _K_COMPONENT_LABELS = {
     "x": r"$k_x$",
     "y": r"$k_y$",
 }
+
+
+def format_axis_label(label: str, unit: str | None = None) -> str:
+    """Append a unit to an axis label when one is provided."""
+    if unit is None:
+        return label
+    return f"{label} ({unit})"
 
 
 def k_component_label(
@@ -20,7 +29,7 @@ def k_component_label(
     normalized: bool,
 ) -> str:
     label = _K_COMPONENT_LABELS[component]
-    return label if normalized else f"{label} (1/Å)"
+    return format_axis_label(label, None if normalized else K_UNIT)
 
 
 def generate_labels(
