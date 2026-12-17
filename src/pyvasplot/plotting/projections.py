@@ -72,8 +72,8 @@ def plot_fat_bands(
     k_labels: bool = True,
     e_min: float = E_MIN,
     e_max: float = E_MAX,
-    projection_cutoff: float = 0.05,
-    marker_scale: float = 200.0,
+    projection_cutoff: float = 0.001,
+    marker_scale: float = 5.0,
     ax: Axes | None = None,
     **kwargs,
 ) -> Axes:
@@ -146,7 +146,7 @@ def plot_fat_bands(
     ax.scatter(
         k_mesh[selected],
         plot_energy[selected],
-        s=plot_projection[selected] * marker_scale,
+        s=plot_projection[selected] * marker_scale *  100,
         **kwargs,
     )
     ax.set_xlabel(format_axis_label(K_LABEL, K_UNIT if k_norm is None else None))
